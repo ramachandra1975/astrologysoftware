@@ -503,6 +503,147 @@ window.__jt={tropical:tropical,sidereal:sidereal,jdOf:jdOf,ascendant:ascendant,c
 run();
 })();
 </script>
-
 </body>
+<style>
+.mq .ysel{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.mq .ysel select{width:auto;min-width:240px}
+.mq .heat{border-collapse:collapse;font-size:.82rem;min-width:760px}
+.mq .heat th{padding:6px 8px;text-align:center}
+.mq .heat th:first-child,.mq .heat td:first-child{text-align:left;white-space:nowrap;padding-right:14px}
+.mq .heat td{padding:4px;border-bottom:1px solid var(--line);text-align:center}
+.mq .heat td span{display:block;border-radius:3px;padding:3px 0;color:#fff;font-weight:600;background:var(--rc)}
+.mq details.mo{border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.mq details.mo>summary{cursor:pointer;padding:12px 16px;font-family:var(--font-display);font-size:1.15rem;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
+.mq summary small{font:400 .8rem var(--font-body);color:var(--muted)}
+.mq .areas{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));padding:4px 16px 16px}
+.mq .area{border-top:3px solid var(--rc);padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.mq .area h3{font-size:1rem;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.mq .badge{font:600 .72rem var(--font-body);color:var(--rc);white-space:nowrap}
+.mq .adv{font-size:.88rem;color:var(--muted)}
+.mq ul.qa{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.88rem}
+.mq ul.qa li b{color:var(--rc)}
+.mq .sum{font-size:.88rem;padding:0 16px 4px;color:var(--muted)}
+.mq .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style>
+<script>
+(function(){
+"use strict";
+var J=window.__jt;if(!J)return;
+var DL={Ketu:7,Venus:20,Sun:6,Moon:10,Mars:7,Rahu:18,Jupiter:16,Saturn:19,Mercury:17};
+var ORD=["Ketu","Venus","Sun","Moon","Mars","Rahu","Jupiter","Saturn","Mercury"];
+var W=["","No, postpone it","Unlikely for now","Possible, not certain","Likely yes","Yes, strongly indicated"];
+var AREAS=[
+{id:"career",n:"Career & status",h:[10],k:["Sun","Saturn"],q:["Will I get a promotion or a better role?","Is it a good time to change jobs?","Will my reputation grow?"],
+ g:"Work recognition and authority come easily. Push for the role you want.",m:"Steady work; results need patience. Avoid abrupt moves.",p:"Pressure, delays or office politics. Keep your position and avoid resigning in haste."},
+{id:"money",n:"Money & savings",h:[2,11],k:["Jupiter","Venus"],q:["Will my income increase?","Is it safe to invest or lend?","Will savings build up?"],
+ g:"Income and gains rise; a good window for planned investment.",m:"Income is stable. Spend with a budget.",p:"Expenses and leakage. Avoid loans, guarantees and speculation."},
+{id:"marriage",n:"Marriage & partnership",h:[7],k:["Venus","Jupiter"],q:["Will a marriage proposal or alliance come?","Will married life stay harmonious?","Are business partnerships favourable?"],
+ g:"Warm and favourable for commitment, agreements and partners.",m:"Neutral. Talk things through before deciding.",p:"Friction or delay in relationships. Postpone big commitments and listen more."},
+{id:"children",n:"Children",h:[5],k:["Jupiter"],q:["Is conception or a child's birth supported?","Will my children do well?","Will I have peace of mind about children?"],
+ g:"Supportive for children, creativity and family joy.",m:"Ordinary period for children; watch their routine.",p:"Anxiety or delay around children. Be patient and seek medical advice where needed."},
+{id:"education",n:"Education & skills",h:[4,5],k:["Mercury","Jupiter"],q:["Will exams or results go well?","Is it good to start a new course?","Will concentration be good?"],
+ g:"Learning, exams and new skills are favoured.",m:"Average focus. Regular revision pays.",p:"Distraction and setbacks. Simplify goals and keep a fixed routine."},
+{id:"health",n:"Health & energy",h:[1],k:["Sun","Moon"],q:["Will my energy and health hold up?","Is any health scare likely?","Should I plan surgery or treatment?"],
+ g:"Vitality is good. Maintain your habits.",m:"Mild ups and downs. Sleep and diet matter.",p:"Take health seriously: checkups, rest, no risks. See a doctor for any real symptom."},
+{id:"property",n:"Home, property & vehicle",h:[4],k:["Mars","Venus","Moon"],q:["Can I buy a house or land?","Is buying a vehicle favourable?","Will domestic life be peaceful?"],
+ g:"Favourable for home, land and vehicle decisions.",m:"Possible, but compare options and check documents.",p:"Delays and disputes over property. Avoid signing major deals now."},
+{id:"travel",n:"Travel & foreign",h:[9,12,3],k:["Rahu","Jupiter"],q:["Will I travel for work or study?","Is settling or working abroad supported?","Is a pilgrimage favoured?"],
+ g:"Travel and foreign links are supported.",m:"Short trips possible; long plans need preparation.",p:"Travel is costly or disrupted. Keep plans flexible and documents in order."},
+{id:"family",n:"Parents & family",h:[4,9],k:["Sun","Moon"],q:["Will the family be harmonious?","Will my parents' wellbeing be good?","Will elders support me?"],
+ g:"Family support and blessings flow.",m:"Normal. Give time and attention to elders.",p:"Strain at home; parents may need care. Stay patient and communicate."},
+{id:"legal",n:"Disputes, legal & debts",h:[6],k:["Mars","Saturn"],q:["Will a dispute or case go my way?","Will I clear my debts?","Will rivals trouble me?"],
+ g:"Rivals and debts yield. A good time to settle matters.",m:"Contests drag on. Prefer compromise.",p:"Conflict and legal costs rise. Avoid confrontation and document everything."},
+{id:"spirit",n:"Spiritual growth",h:[9,12],k:["Ketu","Jupiter"],q:["Is it a good time to start a practice or mantra?","Will I find a guide or teacher?","Will inner peace increase?"],
+ g:"Deep, rewarding period for practice and guidance.",m:"Regular but modest progress. Stay consistent.",p:"Restlessness. Keep practice simple and steady."}
+];
+function rt(s){return s>=.9?5:s>=.3?4:s>=-.3?3:s>=-.9?2:1}
+function hf(b,s){return((s-b+12)%12)+1}
+function asp(h){return[h,((h+3)%12)+1,((h+5)%12)+1,((h+7)%12)+1]}
+function ctxAt(D,t){
+ var m=D.dash.list.filter(function(x){return x.start<=t&&t<x.end})[0]||D.dash.list[D.dash.list.length-1],
+ b=m.subs.filter(function(x){return x.start<=t&&t<x.end})[0]||m.subs[m.subs.length-1],
+ L=b.end-b.start,pos=b.start,ix=ORD.indexOf(b.lord),pr=b.lord;
+ for(var k=0;k<9;k++){var l=ORD[(ix+k)%9],d=L*DL[l]/120;if(t<pos+d){pr=l;break}pos+=d}
+ var tr=J.sidereal(t,["Jupiter","Saturn"]);
+ return{maha:m.lord,antar:b.lord,prat:pr,js:Math.floor(tr.Jupiter/30),ss:Math.floor(tr.Saturn/30)};
+}
+function score(D,a,c){
+ var base=D.hasL?D.lagnaSign:D.moonSign,s=0;
+ [[c.maha,.4],[c.antar,.4],[c.prat,.2]].forEach(function(x){
+  var p=x[0],w=x[1],n=D.natal[p],h=D.hasL?n.hl:n.house,rel=0,q=D.Q[p];
+  if(a.k.indexOf(p)>=0)rel+=.5;
+  if(a.h.indexOf(h)>=0)rel+=.4;
+  (D.lordOf[p]||[]).forEach(function(o){if(a.h.indexOf(o)>=0)rel+=.6;if([6,8,12].indexOf(o)>=0)s-=.12*w});
+  s+=w*(q*.35+(rel?rel*(q>=0?1:-.8):0));
+ });
+ var jh=hf(base,c.js),sh=hf(base,c.ss),ja=asp(jh),sa=[sh,((sh+1)%12)+1,((sh+5)%12)+1,((sh+8)%12)+1];
+ a.h.forEach(function(H){if(ja.indexOf(H)>=0)s+=.5/a.h.length;if(sa.indexOf(H)>=0)s-=(a.id==="career"?.15:.4)/a.h.length});
+ var jm=hf(D.moonSign,c.js),sm=hf(D.moonSign,c.ss);
+ if([2,5,7,9,11].indexOf(jm)>=0)s+=.25;
+ if([3,6,11].indexOf(sm)>=0)s+=.25;else if([1,4,8,12].indexOf(sm)>=0)s-=.25;
+ return s;
+}
+function months(D,y){
+ var out=[];
+ for(var i=0;i<12;i++){
+  var t=y.s+(y.e-y.s)*(i+.5)/12,c=ctxAt(D,t),r=AREAS.map(function(a){var s=score(D,a,c);return{s:s,r:rt(s)}});
+  out.push({t:t,c:c,r:r});
+ }
+ return out;
+}
+function mname(t){return new Date(t).toLocaleDateString("en-GB",{month:"long",year:"numeric",timeZone:"UTC"})}
+function mshort(t){return new Date(t).toLocaleDateString("en-GB",{month:"short",timeZone:"UTC"})}
+function adv(a,r){return r>=4?a.g:r===3?a.m:a.p}
+function inputs(){
+ var g=function(i){return document.getElementById(i).value},dob=g("dob");if(!dob)return null;
+ var p=dob.split("-").map(Number),tob=g("tob"),hm=tob?tob.split(":").map(Number):[12,0],tz=parseFloat(g("tz"));if(isNaN(tz))tz=0;
+ var lat=parseFloat(g("lat")),lon=parseFloat(g("lon")),yrs=parseInt(g("yrs"),10);if(isNaN(yrs))yrs=50;yrs=Math.max(1,Math.min(300,yrs));
+ return{name:g("nm").trim(),dobStr:dob,birthMs:J.utcMs(p[0],p[1],p[2],hm[0],hm[1])-tz*36e5,tz:tz,hasTime:!!tob,hasPlace:!isNaN(lat)&&!isNaN(lon)&&Math.abs(lat)<=89&&Math.abs(lon)<=180,lat:lat,lon:lon,place:g("pob").trim(),mode:g("start"),years:yrs,div:9};
+}
+function exportAll(D){
+ var h='<table class="jataka-monthly">\n<caption>Month-by-month predictions by life area</caption>\n<thead><tr><th>Age</th><th>Month</th><th>Maha / Antar / Pratyantar</th><th>Jupiter</th><th>Saturn</th>'+AREAS.map(function(a){return'<th>'+a.n+'</th>'}).join('')+'</tr></thead>\n<tbody>\n';
+ D.years.forEach(function(y){months(D,y).forEach(function(m){
+  h+='<tr><td>'+y.k+'</td><td>'+mname(m.t)+'</td><td>'+m.c.maha+' / '+m.c.antar+' / '+m.c.prat+'</td><td>'+m.c.js+'</td><td>'+m.c.ss+'</td>'+AREAS.map(function(a,i){return'<td>'+W[m.r[i].r]+'. '+adv(a,m.r[i].r)+'</td>'}).join('')+'</tr>\n';
+ })});
+ return h+'</tbody>\n</table>';
+}
+var RS=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+function draw(D,sec,idx){
+ var y=D.years[idx],ms=months(D,y),h='';
+ h+='<div class="scroll"><table class="heat"><thead><tr><th>Area</th>'+ms.map(function(m){return'<th>'+mshort(m.t)+'</th>'}).join('')+'</tr></thead><tbody>'+
+  AREAS.map(function(a,i){return'<tr><td>'+a.n+'</td>'+ms.map(function(m){return'<td><span style="--rc:var(--rc'+m.r[i].r+')" title="'+W[m.r[i].r]+'">'+m.r[i].r+'</span></td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>'+
+  '<p class="status">5 = very favourable, 3 = mixed, 1 = testing. Click a month below for the questions and answers.</p><div class="ledger" style="gap:10px">';
+ ms.forEach(function(m,mi){
+  var best=0,worst=0;m.r.forEach(function(x,i){if(x.s>m.r[best].s)best=i;if(x.s<m.r[worst].s)worst=i});
+  h+='<details class="mo"'+(mi===0?' open':'')+'><summary>'+mname(m.t)+'<small>'+m.c.maha+' / '+m.c.antar+' / '+m.c.prat+' · Jupiter in '+RS[m.c.js]+' · Saturn in '+RS[m.c.ss]+'</small></summary>'+
+   '<p class="sum"><b>Strongest:</b> '+AREAS[best].n+'. <b>Needs care:</b> '+AREAS[worst].n+'.</p><div class="areas">'+
+   AREAS.map(function(a,i){var r=m.r[i];return'<div class="area" style="--rc:var(--rc'+r.r+')"><h3>'+a.n+'<span class="badge">'+W[r.r]+'</span></h3><p class="adv">'+adv(a,r.r)+'</p><ul class="qa">'+
+    a.q.map(function(q,qi){var rr=rt(r.s+[-.25,0,.25][qi]);return'<li>'+q+' <b>'+W[rr]+'</b></li>'}).join('')+'</ul></div>'}).join('')+'</div></details>';
+ });
+ sec.querySelector(".mbody").innerHTML=h+'</div>';
+}
+function enhance(){
+ var out=document.getElementById("out"),old=document.getElementById("mq");if(old)old.remove();
+ var i=inputs();if(!i)return;var D=J.compute(i);
+ var sec=document.createElement("section");sec.className="sec mq";sec.id="mq";
+ sec.innerHTML='<div class="toolbar"><h2>Month-by-month questions &amp; answers<span class="tier">Traditional rules</span></h2></div>'+
+  '<div class="ysel"><label for="mqy">Choose a year of life<select id="mqy">'+D.years.map(function(y,k){return'<option value="'+k+'">Age '+y.k+'–'+(y.k+1)+' ('+mshort(y.s)+' '+new Date(y.s).getUTCFullYear()+')</option>'}).join('')+'</select></label></div>'+
+  '<div class="mbody" style="display:flex;flex-direction:column;gap:18px"></div>'+
+  '<div class="bar"><button class="sm" id="mqcopy" type="button">Copy all months as HTML</button><span class="status" id="mqst" aria-live="polite">One table row per month, one column per life area.</span></div>';
+ var anchor=out.children[3];out.insertBefore(sec,anchor||null);
+ var sel=sec.querySelector("#mqy");
+ if(i.mode==="now"){var cur=D.years.findIndex(function(y){return y.s<=Date.now()&&Date.now()<y.e});if(cur>0)sel.value=String(cur)}
+ sel.addEventListener("change",function(){draw(D,sec,+sel.value)});
+ draw(D,sec,+sel.value);
+ sec.querySelector("#mqcopy").addEventListener("click",function(){
+  var html=exportAll(D),st=sec.querySelector("#mqst"),ta=document.createElement("textarea");
+  ta.className="code";ta.readOnly=true;ta.value=html;
+  if(!sec.querySelector("textarea"))sec.appendChild(ta);else sec.querySelector("textarea").value=html;
+  try{navigator.clipboard.writeText(html).then(function(){st.textContent="Copied "+(html.length/1024).toFixed(0)+" KB of HTML."},function(){ta.select();st.textContent="Press Ctrl+C to copy."})}catch(e){ta.select();st.textContent="Press Ctrl+C to copy."}
+ });
+}
+document.getElementById("f").addEventListener("submit",enhance);
+enhance();
+})();
+</script>  
 </html>
