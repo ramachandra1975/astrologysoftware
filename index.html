@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: one reading column. Form, chart summary with South Indian charts, life timeline (SVG), year-by-year as cards or a table, then copyable HTML for a database. */
+/* Layout: one reading column. Form, chart summary with South Indian charts, life timeline (SVG), month-by-month answers, then copyable HTML for a database. */
 :root{
   --bg:#EDF0F4; --surface:#FFFFFF; --ink:#16233B; --muted:#586478; --line:#CDD5E0; --accent:#0E6E6B; --accent-ink:#FFFFFF; --soft:#E1E7EF;
   --rc1:#A3322F; --rc2:#B4540A; --rc3:#7B8594; --rc4:#3C8A6A; --rc5:#0E6E6B;
@@ -84,41 +84,345 @@ svg .on{fill:#fff;font-weight:600}
 .jump{display:flex;flex-wrap:wrap;gap:8px}
 .toolbar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
 .ledger{display:flex;flex-direction:column}
-.yr{display:grid;grid-template-columns:200px minmax(0,1fr);gap:8px 32px;padding:22px 0;border-top:1px solid var(--line);scroll-margin-top:12px}
-.yr .meta{display:flex;flex-direction:column;gap:8px}
-.yr .age{font-family:var(--font-display);font-size:1.5rem;line-height:1.1}
-.yr .when{color:var(--muted);font-size:.85rem}
-.pips{display:flex;gap:4px}
-.pip{width:22px;height:6px;border-radius:1px;background:var(--line)}
-.pip.f{background:var(--rc)}
-.verdict{font-weight:600;font-size:.9rem;color:var(--rc)}
-.r1{--rc:var(--rc1)}.r2{--rc:var(--rc2)}.r3{--rc:var(--rc3)}.r4{--rc:var(--rc4)}.r5{--rc:var(--rc5)}
-.yr .body{display:flex;flex-direction:column;gap:10px;max-width:68ch}
-.yr .head{font-family:var(--font-display);font-size:1.2rem;line-height:1.3}
-.yr .lens{color:var(--muted);font-size:.9rem}
-.tags{display:flex;flex-wrap:wrap;gap:6px}
-.tag{font-size:.74rem;border:1px solid var(--line);border-radius:3px;padding:2px 7px;color:var(--muted)}
-.tag.ev{color:var(--ink);border-color:var(--rc2)}
 .tbl{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
 .tbl h2{font-size:1.2rem;margin:12px}
-.tbl table.jataka-predictions{min-width:1100px;font-size:.86rem}
-.tbl th{position:sticky;top:0;background:var(--surface);padding:10px}
-.tbl td{white-space:normal;vertical-align:top;padding:10px;min-width:90px}
-.tbl td:last-child{min-width:480px}
-.tbl table.jataka-profile{max-width:560px;margin:0 12px 12px}
-.tbl table.jataka-profile th{position:static;white-space:nowrap;text-transform:none;letter-spacing:0;font-size:.85rem}
-.tbl table.jataka-profile td{min-width:0}
-.tbl caption{text-align:left;padding:10px;color:var(--muted);font-size:.85rem}
 textarea.code{width:100%;min-height:220px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px;font:12.5px/1.5 var(--font-mono);resize:vertical}
 .method{color:var(--muted);font-size:.9rem;max-width:76ch;display:flex;flex-direction:column;gap:10px}
 .method b{color:var(--ink)}
 .status{font-size:.88rem;color:var(--muted)}
-@media (max-width:720px){.yr{grid-template-columns:minmax(0,1fr)}.yr .meta{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px}.yr .age{font-size:1.3rem}}
 @media (prefers-reduced-motion:no-preference){button.go,button.sm{transition:filter .15s}}
 </style>
 </head>
 <body>
-  <!-- PASTE EVERYTHING BELOW just before </body> in your page (after your existing </script>). No other change needed. -->
+
+<div class="wrap">
+  <header>
+    <h1>Jātaka Life Reading</h1>
+    <p class="lede">Enter a date of birth, and add a birth time and place for the ascendant. The page works out the Moon sign, nakṣatra, Vimshottari daśā, Rāśi and divisional charts, then reads every month of the span you choose, up to 300 years, from the daśā periods and the Jupiter and Saturn transits, organised by life area as questions and answers. The result can be copied as HTML for a database.</p>
+  </header>
+
+  <form class="form" id="f" autocomplete="off">
+    <label for="nm">Name (optional)<input id="nm" type="text" placeholder="Shown in the heading and export"></label>
+    <label for="dob">Date of birth<input id="dob" type="date" value="1984-08-15" required min="0100-01-01" max="2999-12-31"></label>
+    <label for="tob">Time of birth (optional)<input id="tob" type="time" value="06:30"></label>
+    <label for="tz">UTC offset at birth (hours)<input id="tz" type="number" step="0.25" min="-12" max="14" value="5.5"></label>
+    <div class="sep">Place of birth (needed for the ascendant)</div>
+    <label for="city">Pick a city<select id="city"><option value="">Choose, or type below</option></select></label>
+    <label for="pob">Place of birth<input id="pob" type="text" value="Hyderabad, Telangana, India"></label>
+    <label for="lat">Latitude (north +)<input id="lat" type="number" step="0.0001" min="-89" max="89" value="17.385"></label>
+    <label for="lon">Longitude (east +)<input id="lon" type="number" step="0.0001" min="-180" max="180" value="78.4867"></label>
+    <div class="sep">Reading</div>
+    <label for="start">Start from<select id="start"><option value="birth" selected>Birth (age 0)</option><option value="now">Today’s age</option></select></label>
+    <label for="yrs">Years to read (1 to 300)<input id="yrs" type="number" min="1" max="300" step="1" value="50"></label>
+    <label for="dv">Divisional chart<select id="dv">
+      <option value="9" selected>D9 Navāṁśa (marriage, dharma)</option><option value="10">D10 Daśāṁśa (career)</option><option value="7">D7 Saptāṁśa (children)</option><option value="12">D12 Dvādaśāṁśa (parents)</option><option value="4">D4 Caturthāṁśa (home, property)</option><option value="3">D3 Drekkāṇa (siblings)</option></select></label>
+    <button class="go" type="submit">Cast the chart</button>
+    <p class="hint" id="samplehint">This is a sample birth (Hyderabad, 15 Aug 1984, 06:30). Replace every field with yours. The ascendant appears only when a birth time and a place with latitude and longitude are given.</p>
+  </form>
+
+  <div id="out" class="results"></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var RAD=Math.PI/180, YMS=365.25*864e5, NAK=360/27, DAY=864e5;
+var PL=["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn","Rahu","Ketu"];
+var ABBR={Sun:"Su",Moon:"Mo",Mars:"Ma",Mercury:"Me",Jupiter:"Ju",Venus:"Ve",Saturn:"Sa",Rahu:"Ra",Ketu:"Ke"};
+var DL=[["Ketu",7],["Venus",20],["Sun",6],["Moon",10],["Mars",7],["Rahu",18],["Jupiter",16],["Saturn",19],["Mercury",17]];
+var RASHI=[["Mesha","Aries"],["Vṛṣabha","Taurus"],["Mithuna","Gemini"],["Karka","Cancer"],["Siṃha","Leo"],["Kanyā","Virgo"],["Tulā","Libra"],["Vṛścika","Scorpio"],["Dhanus","Sagittarius"],["Makara","Capricorn"],["Kumbha","Aquarius"],["Mīna","Pisces"]];
+var SIGNLORD=["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
+var CITIES=[["Hyderabad, Telangana, India",17.385,78.4867,5.5],["Warangal, Telangana, India",17.9689,79.5941,5.5],["Visakhapatnam, Andhra Pradesh, India",17.6868,83.2185,5.5],["Vijayawada, Andhra Pradesh, India",16.5062,80.648,5.5],["Tirupati, Andhra Pradesh, India",13.6288,79.4192,5.5],["Chennai, Tamil Nadu, India",13.0827,80.2707,5.5],["Madurai, Tamil Nadu, India",9.9252,78.1198,5.5],["Bengaluru, Karnataka, India",12.9716,77.5946,5.5],["Kochi, Kerala, India",9.9312,76.2673,5.5],["Thiruvananthapuram, Kerala, India",8.5241,76.9366,5.5],["Mumbai, Maharashtra, India",19.076,72.8777,5.5],["Pune, Maharashtra, India",18.5204,73.8567,5.5],["Ahmedabad, Gujarat, India",23.0225,72.5714,5.5],["Delhi, India",28.6139,77.209,5.5],["Jaipur, Rajasthan, India",26.9124,75.7873,5.5],["Lucknow, Uttar Pradesh, India",26.8467,80.9462,5.5],["Varanasi, Uttar Pradesh, India",25.3176,82.9739,5.5],["Kolkata, West Bengal, India",22.5726,88.3639,5.5],["Srinagar, Jammu and Kashmir, India",34.0837,74.7973,5.5],["Kathmandu, Nepal",27.7172,85.324,5.75],["Dubai, UAE",25.2048,55.2708,4],["London, UK",51.5074,-.1278,0],["New York, USA",40.7128,-74.006,-5],["San Francisco, USA",37.7749,-122.4194,-8],["Singapore",1.3521,103.8198,8],["Sydney, Australia",-33.8688,151.2093,10]];
+var NAKS=[["Aśvinī","swift, healing, pioneering"],["Bharaṇī","bearing, restraint, intensity"],["Kṛttikā","sharp, purifying, critical"],["Rohiṇī","fertile, aesthetic, magnetic"],["Mṛgaśiras","searching, gentle, curious"],["Ārdrā","stormy, analytic, transformative"],["Punarvasu","renewal, recovery, generosity"],["Puṣya","nourishing, orderly, protective"],["Āśleṣā","coiling, perceptive, strategic"],["Maghā","ancestral, regal, dignified"],["Pūrva Phalgunī","pleasure, creativity, warmth"],["Uttara Phalgunī","patronage, reliability, contracts"],["Hasta","skilful, dexterous, resourceful"],["Citrā","crafted, brilliant, design-minded"],["Svāti","independent, flexible, wind-like"],["Viśākhā","goal-driven, determined, forked paths"],["Anurādhā","devoted, collaborative, resilient"],["Jyeṣṭhā","senior, protective, burdened"],["Mūla","root-seeking, uprooting, investigative"],["Pūrva Āṣāḍhā","invincible, persuasive, purifying"],["Uttara Āṣāḍhā","enduring, principled, late victory"],["Śravaṇa","listening, learning, connection"],["Dhaniṣṭhā","rhythmic, wealthy, ambitious"],["Śatabhiṣā","healing, secretive, a hundred physicians"],["Pūrva Bhādrapadā","fiery, ascetic, two-sided"],["Uttara Bhādrapadā","deep, composed, compassionate"],["Revatī","guiding, nourishing, completing"]];
+var MOONSIGN=["Quick, direct, initiating. The mind acts before it deliberates.","Steady, sensory, value-driven. Slow to change, hard to move once settled.","Curious, verbal, adaptable. The mind runs on information and exchange.","Protective, receptive, memory-bound. Home and belonging organise the mood.","Self-possessed, generous, wants recognition. Leads by presence.","Analytical, exacting, service-minded. Notices what is out of order.","Balancing, aesthetic, relational. Decisions are weighed against other people.","Intense, private, investigative. Feels deeply and says little.","Idealistic, expansive, truth-seeking. Needs a larger meaning to work toward.","Disciplined, ambitious, reserved. Builds slowly and for the long term.","Detached, systematic, collective-minded. Thinks in networks and principles.","Porous, imaginative, devotional. The boundary between self and surroundings is thin."];
+var LAGNASIGN=["Direct and energetic in manner; the body is lean and quick to act.","Composed and deliberate; a settled, sensory presence.","Alert, talkative and youthful in manner.","Receptive and guarded; moods show in the face.","Dignified bearing with a strong, central presence.","Neat, precise and observant in manner.","Pleasant, balanced and socially graceful.","Penetrating gaze; reserved and intense.","Open, candid and restless for movement.","Serious, lean and disciplined in manner.","Reserved yet friendly; unconventional in outlook.","Soft, dreamy and absorbed in manner."];
+var TITHI=["Pratipadā","Dvitīyā","Tṛtīyā","Caturthī","Pañcamī","Ṣaṣṭhī","Saptamī","Aṣṭamī","Navamī","Daśamī","Ekādaśī","Dvādaśī","Trayodaśī","Caturdaśī"];
+var VARA=["Ravivāra (Sun)","Somavāra (Mon)","Maṅgalavāra (Tue)","Budhavāra (Wed)","Guruvāra (Thu)","Śukravāra (Fri)","Śanivāra (Sat)"];
+var NATURAL={Sun:0,Moon:.5,Mars:-.3,Mercury:.5,Jupiter:.5,Venus:.5,Saturn:-.5,Rahu:-.5,Ketu:-.3};
+var EXALT={Sun:0,Moon:1,Mars:9,Mercury:5,Jupiter:3,Venus:11,Saturn:6,Rahu:1,Ketu:7};
+var DEBIL={Sun:6,Moon:7,Mars:3,Mercury:11,Jupiter:9,Venus:5,Saturn:0,Rahu:7,Ketu:1};
+var OWN={Sun:[4],Moon:[3],Mars:[0,7],Mercury:[2,5],Jupiter:[8,11],Venus:[1,6],Saturn:[9,10],Rahu:[],Ketu:[]};
+var MAL=["Sun","Mars","Saturn","Rahu","Ketu"];
+var VERD={5:"Expansive",4:"Favourable",3:"Mixed",2:"Demanding",1:"Testing"};
+var DIVNAME={3:"D3 Drekkāṇa",4:"D4 Caturthāṁśa",7:"D7 Saptāṁśa",9:"D9 Navāṁśa",10:"D10 Daśāṁśa",12:"D12 Dvādaśāṁśa"};
+
+function norm(x){return ((x%360)+360)%360}
+function sin(d){return Math.sin(d*RAD)} function cos(d){return Math.cos(d*RAD)}
+var EL={
+ Sun:function(d){return{N:0,i:0,w:282.9404+4.70935e-5*d,a:1,e:.016709-1.151e-9*d,M:356.0470+.9856002585*d}},
+ Moon:function(d){return{N:125.1228-.0529538083*d,i:5.1454,w:318.0634+.1643573223*d,a:60.2666,e:.0549,M:115.3654+13.0649929509*d}},
+ Mercury:function(d){return{N:48.3313+3.24587e-5*d,i:7.0047+5e-8*d,w:29.1241+1.01444e-5*d,a:.387098,e:.205635+5.59e-10*d,M:168.6562+4.0923344368*d}},
+ Venus:function(d){return{N:76.6799+2.4659e-5*d,i:3.3946+2.75e-8*d,w:54.8910+1.38374e-5*d,a:.72333,e:.006773-1.302e-9*d,M:48.0052+1.6021302244*d}},
+ Mars:function(d){return{N:49.5574+2.11081e-5*d,i:1.8497-1.78e-8*d,w:286.5016+2.92961e-5*d,a:1.523688,e:.093405+2.516e-9*d,M:18.6021+.5240207766*d}},
+ Jupiter:function(d){return{N:100.4542+2.76854e-5*d,i:1.303-1.557e-7*d,w:273.8777+1.64505e-5*d,a:5.20256,e:.048498+4.469e-9*d,M:19.895+.0830853001*d}},
+ Saturn:function(d){return{N:113.6634+2.3898e-5*d,i:2.4886-1.081e-7*d,w:339.3939+2.97661e-5*d,a:9.55475,e:.055546-9.499e-9*d,M:316.967+.0334442282*d}}
+};
+function kepler(M,e){M=norm(M);var E=M+(e/RAD)*sin(M)*(1+e*cos(M));for(var k=0;k<12;k++){var E1=E-(E-(e/RAD)*sin(E)-M)/(1-e*cos(E));if(Math.abs(E1-E)<1e-7){E=E1;break}E=E1}return E}
+function solve(el){var E=kepler(el.M,el.e),xv=el.a*(cos(E)-el.e),yv=el.a*Math.sqrt(1-el.e*el.e)*sin(E);var v=Math.atan2(yv,xv)/RAD,r=Math.hypot(xv,yv);return{r:r,vw:v+el.w,N:el.N,i:el.i}}
+function ecl(s){var x=s.r*(cos(s.N)*cos(s.vw)-sin(s.N)*sin(s.vw)*cos(s.i)),y=s.r*(sin(s.N)*cos(s.vw)+cos(s.N)*sin(s.vw)*cos(s.i)),z=s.r*sin(s.vw)*sin(s.i);return{x:x,y:y,z:z}}
+function tropical(jd,want){
+ var d=jd-2451543.5,out={};
+ var se=EL.Sun(d),ss=solve(se),sl=norm(ss.vw),xs=ss.r*cos(sl),ys=ss.r*sin(sl);out.Sun=sl;
+ var me=EL.Moon(d),mp=ecl(solve(me)),ml=Math.atan2(mp.y,mp.x)/RAD;
+ var Ms=se.M,Mm=me.M,Ls=Ms+se.w,Lm=Mm+me.w+me.N,D=Lm-Ls,F=Lm-me.N;
+ ml+=-1.274*sin(Mm-2*D)+.658*sin(2*D)-.186*sin(Ms)-.059*sin(2*Mm-2*D)-.057*sin(Mm-2*D+Ms)+.053*sin(Mm+2*D)+.046*sin(2*D-Ms)+.041*sin(Mm-Ms)-.035*sin(D)-.031*sin(Mm+Ms)-.015*sin(2*F-2*D)+.011*sin(Mm-4*D);
+ out.Moon=norm(ml);out.Rahu=norm(me.N);out.Ketu=norm(me.N+180);
+ var MJ=EL.Jupiter(d).M,MS=EL.Saturn(d).M;
+ ["Mercury","Venus","Mars","Jupiter","Saturn"].forEach(function(n){
+  if(want.indexOf(n)<0)return;
+  var p=ecl(solve(EL[n](d))),lon=Math.atan2(p.y,p.x)/RAD,lat=Math.atan2(p.z,Math.hypot(p.x,p.y))/RAD,r=Math.hypot(p.x,p.y,p.z);
+  if(n==="Jupiter")lon+=-.332*sin(2*MJ-5*MS-67.6)-.056*sin(2*MJ-2*MS+21)+.042*sin(3*MJ-5*MS+21)-.036*sin(MJ-2*MS)+.022*cos(MJ-MS)+.023*sin(2*MJ-3*MS+52)-.016*sin(MJ-5*MS-69);
+  if(n==="Saturn")lon+=.812*sin(2*MJ-5*MS-67.6)-.229*cos(2*MJ-4*MS-2)+.119*sin(MJ-2*MS-3)+.046*sin(2*MJ-6*MS-69)+.014*sin(MJ-3*MS+32);
+  var gx=r*cos(lat)*cos(lon)+xs,gy=r*cos(lat)*sin(lon)+ys;out[n]=norm(Math.atan2(gy,gx)/RAD);
+ });
+ return out;
+}
+function jdOf(ms){return ms/DAY+2440587.5}
+function ayanamsa(jd){return 23.85306+(jd-2451545)/365.25*.013969}
+function sidereal(ms,want){var jd=jdOf(ms),t=tropical(jd,want),a=ayanamsa(jd),o={};Object.keys(t).forEach(function(k){o[k]=norm(t[k]-a)});o._tropSun=t.Sun;o._tropMoon=t.Moon;return o}
+function ascendant(ms,lat,lon){
+ var jd=jdOf(ms),T=(jd-2451545)/36525,gmst=norm(280.46061837+360.98564736629*(jd-2451545)+.000387933*T*T-T*T*T/38710000),ramc=norm(gmst+lon),eps=23.439291-.0130042*T;
+ return norm(Math.atan2(cos(ramc),-(sin(ramc)*cos(eps)+Math.tan(lat*RAD)*sin(eps)))/RAD);
+}
+function utcMs(y,m,d,h,mi){var dt=new Date(0);dt.setUTCFullYear(y,m-1,d);dt.setUTCHours(h,mi,0,0);return dt.getTime()}
+function addYears(ms,k){var d=new Date(ms);d.setUTCFullYear(d.getUTCFullYear()+k);return d.getTime()}
+function signOf(l){return Math.floor(l/30)}
+function houseFrom(base,sign){return ((sign-base+12)%12)+1}
+function ord(n){var s=["th","st","nd","rd"],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
+function dignity(p,sign){if(p==="Rahu"||p==="Ketu")return"";if(EXALT[p]===sign)return"exalted";if(DEBIL[p]===sign)return"debilitated";if(OWN[p].indexOf(sign)>=0)return"own sign";return""}
+function dms(l){var d=Math.floor(l),m=Math.floor((l-d)*60);return d+"°"+(m<10?"0":"")+m+"′"}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function fmtMY(ms){return new Date(ms).toLocaleDateString("en-GB",{month:"short",year:"numeric",timeZone:"UTC"})}
+function dvSign(div,lon){
+ var sg=signOf(lon),dg=lon-sg*30,odd=(sg%2===0),part;
+ if(div===9){part=Math.floor(dg/(30/9));var st=[0,9,6,3][sg%4];return(st+part)%12}
+ if(div===10){part=Math.floor(dg/3);return((odd?sg:sg+8)+part)%12}
+ if(div===7){part=Math.floor(dg/(30/7));return((odd?sg:sg+6)+part)%12}
+ if(div===12){part=Math.floor(dg/2.5);return(sg+part)%12}
+ if(div===4){part=Math.floor(dg/7.5);return(sg+3*part)%12}
+ if(div===3){part=Math.floor(dg/10);return(sg+4*part)%12}
+ return sg;
+}
+
+function buildDashas(birthMs,moonSid,endMs){
+ var nak=Math.floor(moonSid/NAK),frac=(moonSid-nak*NAK)/NAK,idx=nak%9,start=birthMs-frac*DL[idx][1]*YMS,out=[];
+ while(start<endMs){
+  var L=DL[idx],end=start+L[1]*YMS,subs=[],s=start;
+  for(var k=0;k<9;k++){var j=(idx+k)%9,dd=L[1]*DL[j][1]/120*YMS;subs.push({lord:DL[j][0],start:s,end:s+dd});s+=dd}
+  out.push({lord:L[0],start:start,end:end,subs:subs,yrs:L[1]});start=end;idx=(idx+1)%9;
+ }
+ return {list:out,balance:(1-frac)*DL[nak%9][1],firstLord:DL[nak%9][0],firstYears:DL[nak%9][1]};
+}
+
+function compute(inp){
+ var birthMs=inp.birthMs,sid=sidereal(birthMs,PL),natal={},moonSign=signOf(sid.Moon);
+ var jd=jdOf(birthMs),a=ayanamsa(jd);
+ var lagnaLon=null,lagnaSign=null;
+ if(inp.hasTime&&inp.hasPlace){lagnaLon=norm(ascendant(birthMs,inp.lat,inp.lon)-a);lagnaSign=signOf(lagnaLon)}
+ PL.forEach(function(p){
+  var l=sid[p],sg=signOf(l),nk=Math.floor(l/NAK),retro=false;
+  if(["Mars","Mercury","Jupiter","Venus","Saturn"].indexOf(p)>=0){var t1=tropical(jd-.25,[p])[p],t2=tropical(jd+.25,[p])[p];retro=((t2-t1+540)%360-180)<0}
+  natal[p]={lon:l,sign:sg,deg:l-sg*30,nak:nk,pada:Math.floor((l-nk*NAK)/(NAK/4))+1,house:houseFrom(moonSign,sg),hl:lagnaSign===null?null:houseFrom(lagnaSign,sg),retro:retro,dig:dignity(p,sg)};
+ });
+ var hasL=lagnaSign!==null,ref=hasL?"ascendant":"Moon";
+ var Q={},lordOf={};
+ PL.forEach(function(p){
+  var n=natal[p],s=NATURAL[p],h=hasL?n.hl:n.house,owned=[];
+  if(hasL)for(var i=0;i<12;i++)if(SIGNLORD[i]===p)owned.push(houseFrom(lagnaSign,i));
+  lordOf[p]=owned.sort(function(x,y){return x-y});
+  if(n.dig==="exalted")s+=1;else if(n.dig==="own sign")s+=.8;else if(n.dig==="debilitated")s-=1;
+  if(MAL.indexOf(p)>=0&&[3,6,10,11].indexOf(h)>=0)s+=.5;
+  else if([1,2,4,5,7,9,10,11].indexOf(h)>=0)s+=.4;
+  else if([6,8,12].indexOf(h)>=0)s-=.4;
+  owned.forEach(function(o){if([1,5,9].indexOf(o)>=0)s+=.5;else if([6,8,12].indexOf(o)>=0)s-=.4;else if([2,11].indexOf(o)>=0)s+=.1;else if([4,7,10].indexOf(o)>=0)s+=MAL.indexOf(p)>=0?.2:-.15});
+  Q[p]=Math.max(-1.5,Math.min(1.5,s));
+ });
+ var startAge=0;
+ if(inp.mode==="now")startAge=Math.max(0,Math.floor((Date.now()-birthMs)/(365.2425*DAY)));
+ var N=inp.years,dash=buildDashas(birthMs,sid.Moon,addYears(birthMs,startAge+N+1));
+ var years=[];
+ for(var k=startAge;k<startAge+N;k++)years.push(yearModel(k));
+ function yearModel(k){
+  var s=addYears(birthMs,k),e=addYears(birthMs,k+1),segs=[];
+  dash.list.forEach(function(m){if(m.end<=s||m.start>=e)return;m.subs.forEach(function(b){if(b.end<=s||b.start>=e)return;segs.push({maha:m.lord,mS:m.start,mE:m.end,antar:b.lord,aS:b.start,aE:b.end,from:Math.max(s,b.start),to:Math.min(e,b.end)})})});
+  var dq=0;segs.forEach(function(g){dq+=(g.to-g.from)/(e-s)*(Q[g.maha]*.5+Q[g.antar]*.5)});
+  var dom=segs.reduce(function(x,y){return(y.to-y.from)>(x.to-x.from)?y:x});
+  var jc={},sc={},nS=5;
+  for(var i=0;i<nS;i++){var t=sidereal(s+(e-s)*i/(nS-1),["Jupiter","Saturn"]);var js=signOf(t.Jupiter),ss=signOf(t.Saturn);jc[js]=(jc[js]||0)+1;sc[ss]=(sc[ss]||0)+1}
+  function pick(c){return Object.keys(c).map(Number).sort(function(x,y){return c[y]-c[x]})}
+  var jl=pick(jc),sl=pick(sc);
+  function jsc(h){return[2,5,7,9,11].indexOf(h)>=0?1:([8,12].indexOf(h)>=0?-.8:-.5)}
+  function ssc(h){return[3,6,11].indexOf(h)>=0?1:([12,1,2].indexOf(h)>=0?-1:(h===4?-.8:(h===8?-1.2:-.3)))}
+  var jq=0,sq=0,lq=0;
+  jl.forEach(function(x){jq+=jc[x]/nS*jsc(houseFrom(moonSign,x));if(hasL){var hh=houseFrom(lagnaSign,x);lq+=jc[x]/nS*([1,5,9].indexOf(hh)>=0?.3:[2,7,11].indexOf(hh)>=0?.2:[6,8,12].indexOf(hh)>=0?-.2:0)}});
+  sl.forEach(function(x){sq+=sc[x]/nS*ssc(houseFrom(moonSign,x));if(hasL){var hh=houseFrom(lagnaSign,x);lq+=sc[x]/nS*([3,6,10,11].indexOf(hh)>=0?.2:[1,4,7,8].indexOf(hh)>=0?-.2:0)}});
+  var raw=dq+jq+sq+lq,idx=Math.max(5,Math.min(98,50+raw*14)),rating=idx<28?1:idx<42?2:idx<58?3:idx<72?4:5;
+  return{k:k,s:s,e:e,segs:segs,dom:dom,idx:idx,rating:rating,jl:jl,sl:sl};
+ }
+ var ev=[],lastEv={};function addEv(key,t,txt){if(lastEv[key]!==undefined&&t-lastEv[key]<3*365.25*DAY)return;lastEv[key]=t;ev.push({t:t,txt:txt})}
+ var t0=addYears(birthMs,startAge),t1=addYears(birthMs,startAge+N),prevJ=null,prevS=null,first=true,startS=null,early=2*365.25*DAY;
+ for(var t=t0;t<=t1;t+=30.4375*DAY){
+  var r=sidereal(t,["Jupiter","Saturn"]),js=signOf(r.Jupiter),ss=signOf(r.Saturn),sh=houseFrom(moonSign,ss);
+  if(first){startS=ss;if([12,1,2].indexOf(sh)>=0)ev.push({t:t,txt:"Sāḍe Sātī already under way at the start of this window ("+(sh===1?"peak":sh===2?"closing":"opening")+" phase)"})}
+  else{
+   var ph=houseFrom(moonSign,prevS),fresh=!(ss===startS&&t-t0<early);
+   if(sh===12&&ph!==12&&fresh)addEv("ssb",t,"Sāḍe Sātī begins: Saturn enters "+RASHI[ss][1]+", the 12th from your Moon");
+   if(ph===2&&sh===3)addEv("sse",t,"Sāḍe Sātī ends: Saturn leaves the 2nd from your Moon");
+   if(ss!==prevS&&ss===natal.Saturn.sign&&t-birthMs>20*365.25*DAY)addEv("sret",t,"Saturn returns to its birth sign ("+RASHI[ss][1]+")");
+   if(ss!==prevS&&sh===8&&fresh)addEv("s8",t,"Saturn enters the 8th from your Moon (aṣṭama Śani)");
+   if(js!==prevJ&&js===natal.Jupiter.sign&&t-birthMs>8*365.25*DAY)addEv("jret",t,"Jupiter returns to its birth sign ("+RASHI[js][1]+")");
+  }
+  prevJ=js;prevS=ss;first=false;
+ }
+ dash.list.forEach(function(m){if(m.start>t0&&m.start<t1)ev.push({t:m.start,txt:m.lord+" mahādaśā begins ("+m.yrs+" years)"})});
+ ev.sort(function(a,b){return a.t-b.t});
+ var yo=[],S=function(p){return natal[p].sign},H=function(p){return natal[p].house};
+ if([1,4,7,10].indexOf(H("Jupiter"))>=0)yo.push(["Gajakesarī","Jupiter in a kendra from the Moon: a good name, lasting reputation and sound judgement."]);
+ if(S("Sun")===S("Mercury"))yo.push(["Budhāditya","Sun and Mercury in one sign: intelligence, articulate speech and administrative skill."]);
+ if(S("Moon")===S("Mars"))yo.push(["Candra-Maṅgala","Moon with Mars: enterprise and a talent for earning, with a short temper."]);
+ if(S("Jupiter")===S("Rahu"))yo.push(["Guru-Cāṇḍāla","Jupiter with Rahu: unconventional beliefs and teachers; wisdom is tested before it is trusted."]);
+ var around=function(h){return["Mars","Mercury","Jupiter","Venus","Saturn"].some(function(p){return H(p)===h})};
+ var conj=["Mars","Mercury","Jupiter","Venus","Saturn"].some(function(p){return H(p)===1});
+ if(!around(2)&&!around(12)&&!conj)yo.push(["Kemadruma","No planet beside the Moon or in the 2nd or 12th from it: periods of isolation and self-reliance, strongest when the Moon is unsupported."]);
+ else if(around(2)&&around(12))yo.push(["Durudharā","Planets on both sides of the Moon: comfort, generosity and a supported mind."]);
+ else if(around(2))yo.push(["Sunaphā","A planet in the 2nd from the Moon: self-made means and a capable mind."]);
+ else if(around(12))yo.push(["Anaphā","A planet in the 12th from the Moon: dignity, health and a composed manner."]);
+ return{inp:inp,birthMs:birthMs,sid:sid,natal:natal,moonSign:moonSign,lagnaLon:lagnaLon,lagnaSign:lagnaSign,hasL:hasL,ref:ref,ay:a,Q:Q,lordOf:lordOf,dash:dash,years:years,startAge:startAge,ev:ev,yogas:yo};
+}
+
+function plDot(p){return'<span class="dot" style="background:var(--pl-'+p+')"></span>'}
+
+function exportHTML(D){
+ var i=D.inp,n=D.natal,loc=new Date(D.birthMs+i.tz*36e5);
+ var dobTxt=loc.toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
+ var timeTxt=i.hasTime?(("0"+loc.getUTCHours()).slice(-2)+":"+("0"+loc.getUTCMinutes()).slice(-2)):"not given (12:00 assumed)";
+ var placeTxt=i.place?esc(i.place):"not given";
+ var coord=i.hasPlace?(i.lat.toFixed(4)+"°, "+i.lon.toFixed(4)+"°"):"not given";
+ var rows=[
+  ["Name",i.name?esc(i.name):"not given"],["Date of birth",dobTxt],["Time of birth",timeTxt+" (UTC"+(i.tz>=0?"+":"")+i.tz+")"],["Place of birth",placeTxt],["Latitude, longitude",coord],
+  ["Ascendant (Lagna)",D.hasL?RASHI[D.lagnaSign][0]+" ("+RASHI[D.lagnaSign][1]+") "+dms(D.lagnaLon%30):"not computed (needs birth time and place)"],
+  ["Moon sign (Rāśi)",RASHI[D.moonSign][0]+" ("+RASHI[D.moonSign][1]+") "+dms(n.Moon.deg)],["Nakshatra",NAKS[n.Moon.nak][0]+", pada "+n.Moon.pada],["Daśā at birth",D.dash.firstLord+", "+D.dash.balance.toFixed(2)+" of "+D.dash.firstYears+" years remaining"],["Ayanāṃśa","Lahiri "+dms(D.ay)]
+ ];
+ return '<section class="jataka" data-dob="'+esc(i.dobStr)+'">\n<h2>'+(i.name?esc(i.name)+" – ":"")+'Jātaka reading</h2>\n<table class="jataka-profile">\n<tbody>\n'+rows.map(function(r){return'<tr><th scope="row">'+r[0]+'</th><td>'+r[1]+'</td></tr>'}).join("\n")+'\n</tbody>\n</table>\n<table class="jataka-predictions"></table>\n</section>';
+}
+
+var GRID=[[1,0],[2,0],[3,0],[3,1],[3,2],[3,3],[2,3],[1,3],[0,3],[0,2],[0,1],[0,0]];
+function chartSVG(cells,lagSign,title,sub){
+ var c=90,h='<svg viewBox="0 0 360 360" role="img" aria-label="'+esc(title)+'">';
+ for(var s=0;s<12;s++){
+  var x=GRID[s][0]*c,y=GRID[s][1]*c;
+  h+='<rect class="cell" x="'+x+'" y="'+y+'" width="'+c+'" height="'+c+'"/>';
+  h+='<text class="sn" x="'+(x+c-4)+'" y="'+(y+c-5)+'" text-anchor="end">'+RASHI[s][1].slice(0,3)+'</text>';
+  if(s===lagSign){h+='<path class="lg" d="M'+x+' '+y+'L'+(x+22)+' '+y+'L'+x+' '+(y+22)+'Z"/>'}
+  (cells[s]||[]).forEach(function(t,i){var col=i%2,row=Math.floor(i/2);h+='<text class="pn" x="'+(x+8+col*40)+'" y="'+(y+30+row*17)+'">'+esc(t)+'</text>'});
+ }
+ h+='<text class="ct" x="180" y="172">'+esc(title)+'</text><text class="sn" x="180" y="192" text-anchor="middle" style="font-size:11px">'+esc(sub)+'</text></svg>';
+ return h;
+}
+function rasiCells(D){var cells=[];for(var i=0;i<12;i++)cells.push([]);PL.forEach(function(p){cells[D.natal[p].sign].push(ABBR[p]+(D.natal[p].retro?"ᴿ":""))});if(D.hasL)cells[D.lagnaSign].unshift("Lg");return cells}
+function divCells(D,div){var cells=[];for(var i=0;i<12;i++)cells.push([]);PL.forEach(function(p){cells[dvSign(div,D.natal[p].lon)].push(ABBR[p])});var ls=null;if(D.hasL){ls=dvSign(div,D.lagnaLon);cells[ls].unshift("Lg")}return{cells:cells,lag:ls}}
+
+function timelineSVG(D){
+ var W=1000,x0=36,x1=W-12,t0=D.years[0].s,t1=D.years[D.years.length-1].e,sx=function(t){return x0+(x1-x0)*(t-t0)/(t1-t0)};
+ var n=D.years.length,step=n<=60?5:n<=120?10:n<=200?20:25,first=D.years[0].k;
+ var h='<svg class="tl" viewBox="0 0 '+W+' 260" role="img" aria-label="Daśā periods, Sāḍe Sātī and yearly rating across the chosen years">';
+ h+='<text class="mut" x="'+x0+'" y="12" font-size="11">Mahādaśā</text>';
+ D.dash.list.forEach(function(m){var a=Math.max(m.start,t0),b=Math.min(m.end,t1);if(b<=a)return;var xa=sx(a),xb=sx(b);
+  h+='<rect x="'+xa.toFixed(1)+'" y="18" width="'+(xb-xa).toFixed(1)+'" height="34" fill="var(--pl-'+m.lord+')" stroke="var(--bg)" stroke-width="1.5"/>';
+  if(xb-xa>46)h+='<text class="on" x="'+(xa+6).toFixed(1)+'" y="40" font-size="12">'+m.lord+'</text>';
+  m.subs.forEach(function(b2){var aa=Math.max(b2.start,t0),bb=Math.min(b2.end,t1);if(bb<=aa)return;h+='<rect x="'+sx(aa).toFixed(1)+'" y="56" width="'+Math.max(0,sx(bb)-sx(aa)).toFixed(1)+'" height="14" fill="var(--pl-'+b2.lord+')" opacity=".7" stroke="var(--bg)" stroke-width=".5"/>'});
+ });
+ h+='<text class="mut" x="'+x0+'" y="86" font-size="11">Antardaśā beneath. Sāḍe Sātī below.</text>';
+ var run=null;D.years.forEach(function(y,i){var on=[12,1,2].indexOf(houseFrom(D.moonSign,y.sl[0]))>=0;if(on&&!run)run={a:y.s};if(run&&(!on||i===D.years.length-1)){run.b=on?y.e:y.s;h+='<rect x="'+sx(run.a).toFixed(1)+'" y="92" width="'+(sx(run.b)-sx(run.a)).toFixed(1)+'" height="10" fill="var(--rc2)" opacity=".75"/>';run=null}});
+ var base=210,maxh=90;
+ h+='<line x1="'+x0+'" x2="'+x1+'" y1="'+base+'" y2="'+base+'" stroke="var(--line)"/>';
+ D.years.forEach(function(y){var xa=sx(y.s),xb=sx(y.e),bh=maxh*y.idx/100;h+='<a href="#y'+y.k+'"><rect x="'+(xa+(n>120?.2:1)).toFixed(1)+'" y="'+(base-bh).toFixed(1)+'" width="'+Math.max(1,xb-xa-(n>120?.4:2)).toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="var(--rc'+y.rating+')"><title>Age '+y.k+': '+VERD[y.rating]+'</title></rect></a>'});
+ h+='<text class="mut" x="'+x0+'" y="118" font-size="11">Yearly rating (taller is easier)</text>';
+ D.years.forEach(function(y){if((y.k-first)%step!==0)return;var xx=sx(y.s);h+='<line x1="'+xx.toFixed(1)+'" x2="'+xx.toFixed(1)+'" y1="'+base+'" y2="'+(base+5)+'" stroke="var(--muted)"/><text class="mut" x="'+xx.toFixed(1)+'" y="'+(base+20)+'" font-size="11" text-anchor="middle">'+y.k+'</text>'});
+ h+='<text class="mut" x="'+x1+'" y="'+(base+38)+'" font-size="11" text-anchor="end">Age in years</text></svg>';
+ return h;
+}
+
+var LAST=null;
+function render(D){
+ var inp=D.inp,n=D.natal,ms=D.moonSign,nk=n.Moon.nak,out=document.getElementById("out");
+ var local=new Date(D.birthMs+inp.tz*36e5),moonTrop=D.sid._tropMoon,sunTrop=D.sid._tropSun,ti=Math.floor(norm(moonTrop-sunTrop)/12),paksha=ti<15?"śukla":"kṛṣṇa",tn=ti%15===14?(ti<15?"Pūrṇimā":"Amāvāsyā"):TITHI[ti%15];
+ var h='',nt='';
+ if(!inp.hasTime){
+  var m0=sidereal(inp.dayStartMs,["Moon"]).Moon,m1=sidereal(inp.dayStartMs+DAY,["Moon"]).Moon,s0=signOf(m0),s1=signOf(m1),unc=(.5*D.dash.firstYears).toFixed(1);
+  nt+='<div class="notice">No birth time was given, so 12:00 local time is used and no ascendant is computed. '+(s0!==s1?'<b>The Moon changed sign on this date ('+RASHI[s0][1]+' to '+RASHI[s1][1]+'), so the Moon sign below may be wrong.</b> ':'The Moon stays in '+RASHI[s0][1]+' all day. ')+'Because the Moon covers about one nakṣatra a day, every daśā date can shift by up to ±'+unc+' years until a birth time is entered.</div>';
+ } else if(!inp.hasPlace){nt+='<div class="notice">A birth time is set but the place has no valid latitude and longitude, so the ascendant is not computed. Pick a city or enter both coordinates.</div>'}
+ else if(Math.abs(inp.lat)>66){nt+='<div class="notice">Above 66° latitude the ascendant changes extremely fast and house systems break down; treat the lagna as indicative.</div>'}
+ var lastY=new Date(D.years[D.years.length-1].e).getUTCFullYear(),by=new Date(D.birthMs).getUTCFullYear();
+ if(by<1800||by>2200||lastY>2300)nt+='<div class="notice">Part of this span lies outside 1800 to 2300, where the orbital elements were not fitted. Positions stay plausible but drift by a few degrees for the Moon and fewer for the outer planets, so read those dates as indicative.</div>';
+ if(D.years.length>120)nt+='<div class="notice">This span passes 120 years, the classical Vimshottari lifetime. The daśā cycle simply repeats beyond that, and the readings are a symbolic extension.</div>';
+ h+='<section class="sec"><h2>'+(inp.name?esc(inp.name)+'’s chart':'Your chart')+'<span class="tier">Computed</span></h2>'+nt+
+  '<div class="grid2"><div><dl class="facts">'+
+  (D.hasL?'<dt>Ascendant (lagna)</dt><dd>'+RASHI[D.lagnaSign][0]+' ('+RASHI[D.lagnaSign][1]+'), '+dms(D.lagnaLon%30)+'</dd>':'')+
+  '<dt>Moon sign</dt><dd>'+RASHI[ms][0]+' ('+RASHI[ms][1]+'), '+dms(n.Moon.deg)+'</dd>'+
+  '<dt>Nakṣatra</dt><dd>'+NAKS[nk][0]+', pada '+n.Moon.pada+'</dd>'+
+  '<dt>Nakṣatra lord</dt><dd>'+plDot(D.dash.firstLord)+D.dash.firstLord+'</dd>'+
+  '<dt>Sun sign (sidereal)</dt><dd>'+RASHI[n.Sun.sign][0]+' ('+RASHI[n.Sun.sign][1]+')</dd>'+
+  '<dt>Tithi</dt><dd>'+paksha+' '+tn+'</dd><dt>Vāra</dt><dd>'+VARA[local.getUTCDay()]+'</dd>'+
+  '<dt>Place of birth</dt><dd>'+(inp.place?esc(inp.place):'not given')+'</dd>'+
+  '<dt>Daśā at birth</dt><dd>'+D.dash.firstLord+', '+D.dash.balance.toFixed(2)+' of '+D.dash.firstYears+' years remaining</dd>'+
+  '<dt>Ayanāṃśa</dt><dd class="mono">Lahiri '+dms(D.ay)+'</dd></dl></div>'+
+  '<div style="display:flex;flex-direction:column;gap:12px">'+(D.hasL?'<p><b>'+RASHI[D.lagnaSign][0]+' ascendant.</b> '+LAGNASIGN[D.lagnaSign]+'</p>':'')+'<p><b>'+RASHI[ms][0]+' Moon.</b> '+MOONSIGN[ms]+'</p><p><b>'+NAKS[nk][0]+'.</b> Traditional keywords: '+NAKS[nk][1]+'.</p></div></div>'+
+  '<div class="scroll"><table><thead><tr><th>Graha</th><th>Sign</th><th>Degree</th><th>Nakṣatra</th>'+(D.hasL?'<th>From lagna</th>':'')+'<th>From Moon</th><th>State</th></tr></thead><tbody>'+
+  PL.map(function(p){var q=n[p];return'<tr><td>'+plDot(p)+p+'</td><td>'+RASHI[q.sign][0]+'</td><td class="mono">'+dms(q.deg)+'</td><td>'+NAKS[q.nak][0]+' '+q.pada+'</td>'+(D.hasL?'<td>'+ord(q.hl)+'</td>':'')+'<td>'+ord(q.house)+'</td><td>'+[q.dig,q.retro?"retrograde":""].filter(Boolean).join(", ")+'</td></tr>'}).join('')+'</tbody></table></div>'+
+  (D.yogas.length?'<ul class="yogas">'+D.yogas.map(function(y){return'<li><b>'+y[0]+'.</b> '+y[1]+'</li>'}).join('')+'</ul>':'')+'</section>';
+
+ var dc=divCells(D,inp.div);
+ var drows=PL.map(function(p){var rs=n[p].sign,ds=dvSign(inp.div,n[p].lon);return'<tr><td>'+plDot(p)+p+'</td><td>'+RASHI[rs][0]+'</td><td>'+RASHI[ds][0]+'</td><td>'+[inp.div===9&&rs===ds?"vargottama":"",dignity(p,ds)?dignity(p,ds)+" in "+DIVNAME[inp.div].split(" ")[0]:""].filter(Boolean).join(", ")+'</td></tr>'}).join('')+(D.hasL?'<tr><td>Lagna</td><td>'+RASHI[D.lagnaSign][0]+'</td><td>'+RASHI[dc.lag][0]+'</td><td>'+(inp.div===9&&D.lagnaSign===dc.lag?"vargottama":"")+'</td></tr>':'');
+ h+='<section class="sec"><h2>Charts<span class="tier">Computed</span></h2><div class="grid2"><div class="chartbox">'+chartSVG(rasiCells(D),D.hasL?D.lagnaSign:null,"Rāśi","South Indian, sidereal")+'</div><div class="chartbox">'+chartSVG(dc.cells,dc.lag,DIVNAME[inp.div].split(" ")[0],DIVNAME[inp.div].split(" ").slice(1).join(" "))+'</div></div>'+
+  '<div class="scroll"><table><thead><tr><th>Graha</th><th>Rāśi</th><th>'+DIVNAME[inp.div]+'</th><th>Note</th></tr></thead><tbody>'+drows+'</tbody></table></div>'+
+  '<p class="status">The triangle marks the ascendant sign (Lg). Houses are whole-sign from the lagna. ᴿ marks a retrograde planet.</p></section>';
+
+ var rk=D.years.slice().sort(function(a,b){return b.idx-a.idx}),best=rk.slice(0,5).sort(function(a,b){return a.k-b.k}),hard=rk.slice(-5).sort(function(a,b){return a.k-b.k});
+ h+='<section class="sec"><h2>'+D.years.length+' years at a glance<span class="tier">Computed + heuristic</span></h2>'+
+  '<div class="scroll">'+timelineSVG(D)+'</div>'+
+  '<div class="legend">'+DL.map(function(x){return'<span>'+plDot(x[0])+x[0]+' '+x[1]+' yrs</span>'}).join('')+'</div>'+
+  '<div style="display:grid;gap:14px"><div class="rank"><b>Easiest years:</b>'+best.map(function(y){return'<a href="#y'+y.k+'">Age '+y.k+'</a>'}).join('')+'</div><div class="rank"><b>Most demanding:</b>'+hard.map(function(y){return'<a href="#y'+y.k+'">Age '+y.k+'</a>'}).join('')+'</div></div>'+
+  '<h3 style="margin-top:8px">Turning points</h3><ul class="turn">'+D.ev.map(function(e){var age=((e.t-D.birthMs)/(365.2425*DAY));return'<li><span class="a">'+fmtMY(e.t)+'<br>age '+age.toFixed(1)+'</span><span>'+e.txt+'</span></li>'}).join('')+'</ul></section>';
+
+ var exp=exportHTML(D);
+ h+='<section class="sec"><h2>HTML for your database</h2><p class="method" style="max-width:70ch">The code holds a profile table and a month-by-month table: for every month, the daśā periods, Jupiter and Saturn, and the answer for each life area. It is plain semantic HTML with no scripts or styling, so your own CSS applies.</p>'+
+  '<div class="toolbar"><button class="sm" id="copy" type="button">Copy HTML</button><span class="status" id="cstat" aria-live="polite"></span></div>'+
+  '<textarea class="code" id="code" readonly spellcheck="false" aria-label="HTML code"></textarea></section>';
+
+ h+='<section class="sec"><h2>How this was made</h2><div class="method">'+
+  '<p><b>Computed.</b> Sun, Moon, the five planets and the lunar nodes come from low-precision orbital elements with Meeus-style lunar corrections: the Moon is good to roughly a third of a degree and the planets to a few arc-minutes near the present era. Positions are sidereal with the Lahiri ayanāṃśa. The ascendant comes from local sidereal time, the obliquity of the ecliptic, your latitude and longitude, and the birth time, so it needs a birth time accurate to a few minutes: the lagna advances about one degree every four minutes and changes sign roughly every two hours. Divisional charts use the standard Parāśarī formulas. The Vimshottari daśā starts from the Moon’s nakṣatra and runs on a 365.25-day year.</p>'+
+  '<p><b>Traditional rules.</b> The monthly reading applies standard rules: the mahā, antar and pratyantar daśā lords judged by dignity, house and (with an ascendant) the houses they rule, against the houses and significators of each life area; Jupiter and Saturn by sign, house and aspect, from the ascendant and the natal Moon; Sāḍe Sātī, aṣṭama and kaṇṭaka Śani.</p>'+
+  '<p><b>Heuristic.</b> The five-step ratings weight these factors on a scale of my own design. They order months relative to each other and have no empirical validation. Treat the text as a structured reflection on the tradition’s symbolism, not as a forecast of events, and not as a substitute for medical, legal or financial advice.</p>'+
+  '</div></section>';
+ out.innerHTML=h;
+ var ta=document.getElementById("code");ta.value=exp;
+ document.getElementById("copy").addEventListener("click",function(){
+  var st=document.getElementById("cstat"),fallback=function(){ta.focus();ta.select();st.textContent="All text is selected. Press Ctrl+C (or Cmd+C) to copy."};
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(exp).then(function(){st.textContent="Copied "+(exp.length/1024).toFixed(0)+" KB of HTML."},fallback)}else fallback()}catch(e){fallback()}
+ });
+}
+
+function num(id){var v=document.getElementById(id).value;return v===""?NaN:parseFloat(v)}
+function readForm(){
+ var dob=document.getElementById("dob").value,tob=document.getElementById("tob").value,tz=num("tz");
+ if(!dob)return null;if(isNaN(tz))tz=0;
+ var p=dob.split("-").map(Number),hasTime=!!tob,hm=hasTime?tob.split(":").map(Number):[12,0];
+ var lat=num("lat"),lon=num("lon"),hasPlace=!isNaN(lat)&&!isNaN(lon)&&Math.abs(lat)<=89&&Math.abs(lon)<=180;
+ var yrs=parseInt(document.getElementById("yrs").value,10);if(isNaN(yrs))yrs=50;yrs=Math.max(1,Math.min(300,yrs));
+ return{name:document.getElementById("nm").value.trim(),dobStr:dob,birthMs:utcMs(p[0],p[1],p[2],hm[0],hm[1])-tz*36e5,dayStartMs:utcMs(p[0],p[1],p[2],0,0)-tz*36e5,tz:tz,hasTime:hasTime,hasPlace:hasPlace,lat:lat,lon:lon,place:document.getElementById("pob").value.trim(),mode:document.getElementById("start").value,years:yrs,div:parseInt(document.getElementById("dv").value,10)};
+}
+function run(){var i=readForm();if(!i)return;LAST=compute(i);render(LAST)}
+var sel=document.getElementById("city");
+CITIES.forEach(function(c,i){var o=document.createElement("option");o.value=String(i);o.textContent=c[0];sel.appendChild(o)});
+sel.addEventListener("change",function(){var c=CITIES[parseInt(sel.value,10)];if(!c)return;document.getElementById("pob").value=c[0];document.getElementById("lat").value=c[1];document.getElementById("lon").value=c[2];document.getElementById("tz").value=c[3]});
+document.getElementById("f").addEventListener("submit",function(e){e.preventDefault();document.getElementById("samplehint").textContent="The ascendant needs a birth time and a latitude and longitude. The UTC offset is the offset in force at the place and date of birth (India uses +5.5 since 1947).";run();var o=document.getElementById("out");if(o.scrollIntoView)o.scrollIntoView({behavior:"smooth",block:"start"})});
+window.__jt={tropical:tropical,sidereal:sidereal,jdOf:jdOf,ascendant:ascendant,compute:compute,utcMs:utcMs,dvSign:dvSign,exportHTML:exportHTML};
+run();
+})();
+</script>
+
+<!-- PASTE EVERYTHING BELOW just before </body> in your page (after your existing </script>). No other change needed. -->
 <style>
 .mq .ysel{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .mq .ysel select{width:auto;min-width:240px}
@@ -283,531 +587,6 @@ document.getElementById("f").addEventListener("submit",enhance);
 enhance();
 })();
 </script>
-<div class="wrap">
-  <header>
-    <h1>Jātaka Life Reading</h1>
-    <p class="lede">Enter a date of birth, and add a birth time and place for the ascendant. The page works out the Moon sign, nakṣatra, Vimshottari daśā, Rāśi and divisional charts, then reads every year of the span you choose, up to 300 years, from the daśā periods and the Jupiter and Saturn transits. The result can be copied as HTML for a database.</p>
-  </header>
 
-  <form class="form" id="f" autocomplete="off">
-    <label for="nm">Name (optional)<input id="nm" type="text" placeholder="Shown in the heading and export"></label>
-    <label for="dob">Date of birth<input id="dob" type="date" value="1984-08-15" required min="0100-01-01" max="2999-12-31"></label>
-    <label for="tob">Time of birth (optional)<input id="tob" type="time" value="06:30"></label>
-    <label for="tz">UTC offset at birth (hours)<input id="tz" type="number" step="0.25" min="-12" max="14" value="5.5"></label>
-    <div class="sep">Place of birth (needed for the ascendant)</div>
-    <label for="city">Pick a city<select id="city"><option value="">Choose, or type below</option></select></label>
-    <label for="pob">Place of birth<input id="pob" type="text" value="Hyderabad, Telangana, India"></label>
-    <label for="lat">Latitude (north +)<input id="lat" type="number" step="0.0001" min="-89" max="89" value="17.385"></label>
-    <label for="lon">Longitude (east +)<input id="lon" type="number" step="0.0001" min="-180" max="180" value="78.4867"></label>
-    <div class="sep">Reading</div>
-    <label for="start">Start from<select id="start"><option value="birth" selected>Birth (age 0)</option><option value="now">Today’s age</option></select></label>
-    <label for="yrs">Years to read (1 to 300)<input id="yrs" type="number" min="1" max="300" step="1" value="50"></label>
-    <label for="dv">Divisional chart<select id="dv">
-      <option value="9" selected>D9 Navāṁśa (marriage, dharma)</option><option value="10">D10 Daśāṁśa (career)</option><option value="7">D7 Saptāṁśa (children)</option><option value="12">D12 Dvādaśāṁśa (parents)</option><option value="4">D4 Caturthāṁśa (home, property)</option><option value="3">D3 Drekkāṇa (siblings)</option></select></label>
-    <button class="go" type="submit">Cast the chart</button>
-    <p class="hint" id="samplehint">This is a sample birth (Hyderabad, 15 Aug 1984, 06:30). Replace every field with yours. The ascendant appears only when a birth time and a place with latitude and longitude are given.</p>
-  </form>
-
-  <div id="out" class="results"></div>
-</div>
-
-<script>
-(function(){
-"use strict";
-var RAD=Math.PI/180, YMS=365.25*864e5, NAK=360/27, DAY=864e5;
-var PL=["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn","Rahu","Ketu"];
-var ABBR={Sun:"Su",Moon:"Mo",Mars:"Ma",Mercury:"Me",Jupiter:"Ju",Venus:"Ve",Saturn:"Sa",Rahu:"Ra",Ketu:"Ke"};
-var DL=[["Ketu",7],["Venus",20],["Sun",6],["Moon",10],["Mars",7],["Rahu",18],["Jupiter",16],["Saturn",19],["Mercury",17]];
-var RASHI=[["Mesha","Aries"],["Vṛṣabha","Taurus"],["Mithuna","Gemini"],["Karka","Cancer"],["Siṃha","Leo"],["Kanyā","Virgo"],["Tulā","Libra"],["Vṛścika","Scorpio"],["Dhanus","Sagittarius"],["Makara","Capricorn"],["Kumbha","Aquarius"],["Mīna","Pisces"]];
-var SIGNLORD=["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
-var CITIES=[["Hyderabad, Telangana, India",17.385,78.4867,5.5],["Warangal, Telangana, India",17.9689,79.5941,5.5],["Visakhapatnam, Andhra Pradesh, India",17.6868,83.2185,5.5],["Vijayawada, Andhra Pradesh, India",16.5062,80.648,5.5],["Tirupati, Andhra Pradesh, India",13.6288,79.4192,5.5],["Chennai, Tamil Nadu, India",13.0827,80.2707,5.5],["Madurai, Tamil Nadu, India",9.9252,78.1198,5.5],["Bengaluru, Karnataka, India",12.9716,77.5946,5.5],["Kochi, Kerala, India",9.9312,76.2673,5.5],["Thiruvananthapuram, Kerala, India",8.5241,76.9366,5.5],["Mumbai, Maharashtra, India",19.076,72.8777,5.5],["Pune, Maharashtra, India",18.5204,73.8567,5.5],["Ahmedabad, Gujarat, India",23.0225,72.5714,5.5],["Delhi, India",28.6139,77.209,5.5],["Jaipur, Rajasthan, India",26.9124,75.7873,5.5],["Lucknow, Uttar Pradesh, India",26.8467,80.9462,5.5],["Varanasi, Uttar Pradesh, India",25.3176,82.9739,5.5],["Kolkata, West Bengal, India",22.5726,88.3639,5.5],["Srinagar, Jammu and Kashmir, India",34.0837,74.7973,5.5],["Kathmandu, Nepal",27.7172,85.324,5.75],["Dubai, UAE",25.2048,55.2708,4],["London, UK",51.5074,-.1278,0],["New York, USA",40.7128,-74.006,-5],["San Francisco, USA",37.7749,-122.4194,-8],["Singapore",1.3521,103.8198,8],["Sydney, Australia",-33.8688,151.2093,10]];
-var NAKS=[["Aśvinī","swift, healing, pioneering"],["Bharaṇī","bearing, restraint, intensity"],["Kṛttikā","sharp, purifying, critical"],["Rohiṇī","fertile, aesthetic, magnetic"],["Mṛgaśiras","searching, gentle, curious"],["Ārdrā","stormy, analytic, transformative"],["Punarvasu","renewal, recovery, generosity"],["Puṣya","nourishing, orderly, protective"],["Āśleṣā","coiling, perceptive, strategic"],["Maghā","ancestral, regal, dignified"],["Pūrva Phalgunī","pleasure, creativity, warmth"],["Uttara Phalgunī","patronage, reliability, contracts"],["Hasta","skilful, dexterous, resourceful"],["Citrā","crafted, brilliant, design-minded"],["Svāti","independent, flexible, wind-like"],["Viśākhā","goal-driven, determined, forked paths"],["Anurādhā","devoted, collaborative, resilient"],["Jyeṣṭhā","senior, protective, burdened"],["Mūla","root-seeking, uprooting, investigative"],["Pūrva Āṣāḍhā","invincible, persuasive, purifying"],["Uttara Āṣāḍhā","enduring, principled, late victory"],["Śravaṇa","listening, learning, connection"],["Dhaniṣṭhā","rhythmic, wealthy, ambitious"],["Śatabhiṣā","healing, secretive, a hundred physicians"],["Pūrva Bhādrapadā","fiery, ascetic, two-sided"],["Uttara Bhādrapadā","deep, composed, compassionate"],["Revatī","guiding, nourishing, completing"]];
-var MOONSIGN=["Quick, direct, initiating. The mind acts before it deliberates.","Steady, sensory, value-driven. Slow to change, hard to move once settled.","Curious, verbal, adaptable. The mind runs on information and exchange.","Protective, receptive, memory-bound. Home and belonging organise the mood.","Self-possessed, generous, wants recognition. Leads by presence.","Analytical, exacting, service-minded. Notices what is out of order.","Balancing, aesthetic, relational. Decisions are weighed against other people.","Intense, private, investigative. Feels deeply and says little.","Idealistic, expansive, truth-seeking. Needs a larger meaning to work toward.","Disciplined, ambitious, reserved. Builds slowly and for the long term.","Detached, systematic, collective-minded. Thinks in networks and principles.","Porous, imaginative, devotional. The boundary between self and surroundings is thin."];
-var LAGNASIGN=["Direct and energetic in manner; the body is lean and quick to act.","Composed and deliberate; a settled, sensory presence.","Alert, talkative and youthful in manner.","Receptive and guarded; moods show in the face.","Dignified bearing with a strong, central presence.","Neat, precise and observant in manner.","Pleasant, balanced and socially graceful.","Penetrating gaze; reserved and intense.","Open, candid and restless for movement.","Serious, lean and disciplined in manner.","Reserved yet friendly; unconventional in outlook.","Soft, dreamy and absorbed in manner."];
-var TITHI=["Pratipadā","Dvitīyā","Tṛtīyā","Caturthī","Pañcamī","Ṣaṣṭhī","Saptamī","Aṣṭamī","Navamī","Daśamī","Ekādaśī","Dvādaśī","Trayodaśī","Caturdaśī"];
-var VARA=["Ravivāra (Sun)","Somavāra (Mon)","Maṅgalavāra (Tue)","Budhavāra (Wed)","Guruvāra (Thu)","Śukravāra (Fri)","Śanivāra (Sat)"];
-var THEME={Sun:"authority, vitality, the father, public standing and institutions",Moon:"the mind, the mother, home, the public and daily nourishment",Mars:"energy, property, siblings, technical work, courage and conflict",Mercury:"learning, trade, speech, analysis and skills",Jupiter:"wisdom, teachers, children, growth, wealth and dharma",Venus:"marriage, comfort, the arts, vehicles and partnerships",Saturn:"discipline, labour, delay, structure and long-haul achievement",Rahu:"ambition, foreign contact, technology, sudden rises and restlessness",Ketu:"detachment, research, spiritual practice, loss and release"};
-var SHORT={Sun:"authority and vitality",Moon:"mind and home",Mars:"drive and property",Mercury:"study and trade",Jupiter:"growth and guidance",Venus:"relationships and comfort",Saturn:"duty and endurance",Rahu:"ambition and the unfamiliar",Ketu:"withdrawal and research"};
-var NATURAL={Sun:0,Moon:.5,Mars:-.3,Mercury:.5,Jupiter:.5,Venus:.5,Saturn:-.5,Rahu:-.5,Ketu:-.3};
-var EXALT={Sun:0,Moon:1,Mars:9,Mercury:5,Jupiter:3,Venus:11,Saturn:6,Rahu:1,Ketu:7};
-var DEBIL={Sun:6,Moon:7,Mars:3,Mercury:11,Jupiter:9,Venus:5,Saturn:0,Rahu:7,Ketu:1};
-var OWN={Sun:[4],Moon:[3],Mars:[0,7],Mercury:[2,5],Jupiter:[8,11],Venus:[1,6],Saturn:[9,10],Rahu:[],Ketu:[]};
-var MAL=["Sun","Mars","Saturn","Rahu","Ketu"];
-var HSIG=["self and body","wealth and family","courage and siblings","home and mother","children and study","debts, rivals and health","spouse and partnership","transformation and longevity","fortune and the father","career and status","gains and friends","expenses and distant places"];
-var JTXT=["Jupiter crosses your Moon sign. Appetite, weight and travel increase and the mind is hopeful but restless; spending rises with it.","Jupiter in the 2nd from the Moon. Money, family and speech improve, savings accumulate and family occasions bring joy.","Jupiter in the 3rd from the Moon. Effort runs ahead of reward, residence or routine may shift and siblings need patience, but skills sharpen.","Jupiter in the 4th from the Moon. Domestic restlessness and mental unease; property or vehicle questions arise and comfort has a price.","Jupiter in the 5th from the Moon. Favourable for children, study, creative work, mantra practice and measured speculation.","Jupiter in the 6th from the Moon. Contests, debts and small health irritants appear; service and a disciplined routine counter them.","Jupiter in the 7th from the Moon. Strong for marriage, partnerships, contracts and travel in company.","Jupiter in the 8th from the Moon. Sudden events and health scrutiny; obstacles at work, though research, inheritance and occult study prosper.","Jupiter in the 9th from the Moon, among its best placements. Fortune, teachers, pilgrimage, higher learning and a father's blessing.","Jupiter in the 10th from the Moon. Work changes and pressure; reputation is tested and results are mixed.","Jupiter in the 11th from the Moon. Gains, friends, networks and the fulfilment of wishes; income rises.","Jupiter in the 12th from the Moon. Money flows out, stays abroad or retreats are likely; good for charity and spiritual work."];
-var STXT=["Śani on your Moon sign, the peak of Sāḍe Sātī. The mind carries weight, health and responsibility demand attention and identity is restructured.","Śani in the 2nd from the Moon, the closing phase of Sāḍe Sātī. Family and finances need care and speech must be measured.","Śani in the 3rd from the Moon, a favourable placement. Courage, steady effort and gains through your own initiative.","Śani in the 4th from the Moon (kaṇṭaka Śani). Domestic strain, the mother's health and property delays.","Śani in the 5th from the Moon. Pressure around children and study, creative blocks; discipline eases the strain.","Śani in the 6th from the Moon, a favourable placement. Enemies, debts and illness yield to steady work.","Śani in the 7th from the Moon. Strain in partnership, delays in contracts and travel; commitment is tested.","Śani in the 8th from the Moon (aṣṭama Śani), the heaviest placement. Health, obstacles and transformation; avoid unnecessary risk.","Śani in the 9th from the Moon. Luck runs slower, faith and the father or teachers are tested; ethical choices matter.","Śani in the 10th from the Moon. A heavy workload; career consolidates through hard work and authority shifts.","Śani in the 11th from the Moon, a favourable placement. Steady gains, income and the fulfilment of long-held goals.","Śani in the 12th from the Moon, the opening phase of Sāḍe Sātī. Expenses, poor sleep and distance from home; prepare patiently."];
-var JFOCUS=["self and travel","wealth and family","effort and siblings","home","children and study","debt and health","partnership","research and health","fortune and teachers","career pressure","gains and friends","expenses and retreat"];
-var SFOCUS=["identity","family and money","initiative","home","study and children","contest and health","partnership","health and risk","faith","workload","income","expenses and rest"];
-var STAGE=[[0,4,"Infancy. Read this chiefly as the household's circumstances and the child's constitution."],[5,11,"Schooling years. Attention, habits and early aptitudes."],[12,17,"Adolescence. Streams of study, identity and friendships."],[18,24,"Early adulthood. Higher study, first work and first serious relationships."],[25,34,"Establishment. Career, marriage and home."],[35,44,"Consolidation. Responsibility, children and standing."],[45,60,"Mid-life. Reassessment, health, legacy and dharma."],[61,84,"Later life. Health, family and what is passed on."],[85,120,"Advanced age. Rest, health and legacy, with the daśā cycle still counted."],[121,9999,"Beyond the classical 120-year Vimshottari span. The daśā cycle simply repeats, so read this year as a symbolic extension."]];
-var HEAD={5:"A year to build, commit and expand.",4:"A year in which effort is rewarded.",3:"A mixed year; steady routine pays.",2:"A year to consolidate and conserve.",1:"A year to protect health, money and relationships, and to avoid new risks."};
-var VERD={5:"Expansive",4:"Favourable",3:"Mixed",2:"Demanding",1:"Testing"};
-var DIVNAME={3:"D3 Drekkāṇa",4:"D4 Caturthāṁśa",7:"D7 Saptāṁśa",9:"D9 Navāṁśa",10:"D10 Daśāṁśa",12:"D12 Dvādaśāṁśa"};
-
-function norm(x){return ((x%360)+360)%360}
-function sin(d){return Math.sin(d*RAD)} function cos(d){return Math.cos(d*RAD)}
-var EL={
- Sun:function(d){return{N:0,i:0,w:282.9404+4.70935e-5*d,a:1,e:.016709-1.151e-9*d,M:356.0470+.9856002585*d}},
- Moon:function(d){return{N:125.1228-.0529538083*d,i:5.1454,w:318.0634+.1643573223*d,a:60.2666,e:.0549,M:115.3654+13.0649929509*d}},
- Mercury:function(d){return{N:48.3313+3.24587e-5*d,i:7.0047+5e-8*d,w:29.1241+1.01444e-5*d,a:.387098,e:.205635+5.59e-10*d,M:168.6562+4.0923344368*d}},
- Venus:function(d){return{N:76.6799+2.4659e-5*d,i:3.3946+2.75e-8*d,w:54.8910+1.38374e-5*d,a:.72333,e:.006773-1.302e-9*d,M:48.0052+1.6021302244*d}},
- Mars:function(d){return{N:49.5574+2.11081e-5*d,i:1.8497-1.78e-8*d,w:286.5016+2.92961e-5*d,a:1.523688,e:.093405+2.516e-9*d,M:18.6021+.5240207766*d}},
- Jupiter:function(d){return{N:100.4542+2.76854e-5*d,i:1.303-1.557e-7*d,w:273.8777+1.64505e-5*d,a:5.20256,e:.048498+4.469e-9*d,M:19.895+.0830853001*d}},
- Saturn:function(d){return{N:113.6634+2.3898e-5*d,i:2.4886-1.081e-7*d,w:339.3939+2.97661e-5*d,a:9.55475,e:.055546-9.499e-9*d,M:316.967+.0334442282*d}}
-};
-function kepler(M,e){M=norm(M);var E=M+(e/RAD)*sin(M)*(1+e*cos(M));for(var k=0;k<12;k++){var E1=E-(E-(e/RAD)*sin(E)-M)/(1-e*cos(E));if(Math.abs(E1-E)<1e-7){E=E1;break}E=E1}return E}
-function solve(el){var E=kepler(el.M,el.e),xv=el.a*(cos(E)-el.e),yv=el.a*Math.sqrt(1-el.e*el.e)*sin(E);var v=Math.atan2(yv,xv)/RAD,r=Math.hypot(xv,yv);return{r:r,vw:v+el.w,N:el.N,i:el.i}}
-function ecl(s){var x=s.r*(cos(s.N)*cos(s.vw)-sin(s.N)*sin(s.vw)*cos(s.i)),y=s.r*(sin(s.N)*cos(s.vw)+cos(s.N)*sin(s.vw)*cos(s.i)),z=s.r*sin(s.vw)*sin(s.i);return{x:x,y:y,z:z}}
-function tropical(jd,want){
- var d=jd-2451543.5,out={};
- var se=EL.Sun(d),ss=solve(se),sl=norm(ss.vw),xs=ss.r*cos(sl),ys=ss.r*sin(sl);out.Sun=sl;
- var me=EL.Moon(d),mp=ecl(solve(me)),ml=Math.atan2(mp.y,mp.x)/RAD;
- var Ms=se.M,Mm=me.M,Ls=Ms+se.w,Lm=Mm+me.w+me.N,D=Lm-Ls,F=Lm-me.N;
- ml+=-1.274*sin(Mm-2*D)+.658*sin(2*D)-.186*sin(Ms)-.059*sin(2*Mm-2*D)-.057*sin(Mm-2*D+Ms)+.053*sin(Mm+2*D)+.046*sin(2*D-Ms)+.041*sin(Mm-Ms)-.035*sin(D)-.031*sin(Mm+Ms)-.015*sin(2*F-2*D)+.011*sin(Mm-4*D);
- out.Moon=norm(ml);out.Rahu=norm(me.N);out.Ketu=norm(me.N+180);
- var MJ=EL.Jupiter(d).M,MS=EL.Saturn(d).M;
- ["Mercury","Venus","Mars","Jupiter","Saturn"].forEach(function(n){
-  if(want.indexOf(n)<0)return;
-  var p=ecl(solve(EL[n](d))),lon=Math.atan2(p.y,p.x)/RAD,lat=Math.atan2(p.z,Math.hypot(p.x,p.y))/RAD,r=Math.hypot(p.x,p.y,p.z);
-  if(n==="Jupiter")lon+=-.332*sin(2*MJ-5*MS-67.6)-.056*sin(2*MJ-2*MS+21)+.042*sin(3*MJ-5*MS+21)-.036*sin(MJ-2*MS)+.022*cos(MJ-MS)+.023*sin(2*MJ-3*MS+52)-.016*sin(MJ-5*MS-69);
-  if(n==="Saturn")lon+=.812*sin(2*MJ-5*MS-67.6)-.229*cos(2*MJ-4*MS-2)+.119*sin(MJ-2*MS-3)+.046*sin(2*MJ-6*MS-69)+.014*sin(MJ-3*MS+32);
-  var gx=r*cos(lat)*cos(lon)+xs,gy=r*cos(lat)*sin(lon)+ys;out[n]=norm(Math.atan2(gy,gx)/RAD);
- });
- return out;
-}
-function jdOf(ms){return ms/DAY+2440587.5}
-function ayanamsa(jd){return 23.85306+(jd-2451545)/365.25*.013969}
-function sidereal(ms,want){var jd=jdOf(ms),t=tropical(jd,want),a=ayanamsa(jd),o={};Object.keys(t).forEach(function(k){o[k]=norm(t[k]-a)});o._tropSun=t.Sun;o._tropMoon=t.Moon;return o}
-function ascendant(ms,lat,lon){
- var jd=jdOf(ms),T=(jd-2451545)/36525,gmst=norm(280.46061837+360.98564736629*(jd-2451545)+.000387933*T*T-T*T*T/38710000),ramc=norm(gmst+lon),eps=23.439291-.0130042*T;
- return norm(Math.atan2(cos(ramc),-(sin(ramc)*cos(eps)+Math.tan(lat*RAD)*sin(eps)))/RAD);
-}
-function utcMs(y,m,d,h,mi){var dt=new Date(0);dt.setUTCFullYear(y,m-1,d);dt.setUTCHours(h,mi,0,0);return dt.getTime()}
-function addYears(ms,k){var d=new Date(ms);d.setUTCFullYear(d.getUTCFullYear()+k);return d.getTime()}
-function signOf(l){return Math.floor(l/30)}
-function houseFrom(base,sign){return ((sign-base+12)%12)+1}
-function ord(n){var s=["th","st","nd","rd"],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
-function dignity(p,sign){if(p==="Rahu"||p==="Ketu")return"";if(EXALT[p]===sign)return"exalted";if(DEBIL[p]===sign)return"debilitated";if(OWN[p].indexOf(sign)>=0)return"own sign";return""}
-function dms(l){var d=Math.floor(l),m=Math.floor((l-d)*60);return d+"°"+(m<10?"0":"")+m+"′"}
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function fmtMY(ms){return new Date(ms).toLocaleDateString("en-GB",{month:"short",year:"numeric",timeZone:"UTC"})}
-function dvSign(div,lon){
- var sg=signOf(lon),dg=lon-sg*30,odd=(sg%2===0),part;
- if(div===9){part=Math.floor(dg/(30/9));var st=[0,9,6,3][sg%4];return(st+part)%12}
- if(div===10){part=Math.floor(dg/3);return((odd?sg:sg+8)+part)%12}
- if(div===7){part=Math.floor(dg/(30/7));return((odd?sg:sg+6)+part)%12}
- if(div===12){part=Math.floor(dg/2.5);return(sg+part)%12}
- if(div===4){part=Math.floor(dg/7.5);return(sg+3*part)%12}
- if(div===3){part=Math.floor(dg/10);return(sg+4*part)%12}
- return sg;
-}
-
-function buildDashas(birthMs,moonSid,endMs){
- var nak=Math.floor(moonSid/NAK),frac=(moonSid-nak*NAK)/NAK,idx=nak%9,start=birthMs-frac*DL[idx][1]*YMS,out=[];
- while(start<endMs){
-  var L=DL[idx],end=start+L[1]*YMS,subs=[],s=start;
-  for(var k=0;k<9;k++){var j=(idx+k)%9,dd=L[1]*DL[j][1]/120*YMS;subs.push({lord:DL[j][0],start:s,end:s+dd});s+=dd}
-  out.push({lord:L[0],start:start,end:end,subs:subs,yrs:L[1]});start=end;idx=(idx+1)%9;
- }
- return {list:out,balance:(1-frac)*DL[nak%9][1],firstLord:DL[nak%9][0],firstYears:DL[nak%9][1]};
-}
-
-function compute(inp){
- var birthMs=inp.birthMs,sid=sidereal(birthMs,PL),natal={},moonSign=signOf(sid.Moon);
- var jd=jdOf(birthMs),a=ayanamsa(jd);
- var lagnaLon=null,lagnaSign=null;
- if(inp.hasTime&&inp.hasPlace){lagnaLon=norm(ascendant(birthMs,inp.lat,inp.lon)-a);lagnaSign=signOf(lagnaLon)}
- PL.forEach(function(p){
-  var l=sid[p],sg=signOf(l),nk=Math.floor(l/NAK),retro=false;
-  if(["Mars","Mercury","Jupiter","Venus","Saturn"].indexOf(p)>=0){var t1=tropical(jd-.25,[p])[p],t2=tropical(jd+.25,[p])[p];retro=((t2-t1+540)%360-180)<0}
-  natal[p]={lon:l,sign:sg,deg:l-sg*30,nak:nk,pada:Math.floor((l-nk*NAK)/(NAK/4))+1,house:houseFrom(moonSign,sg),hl:lagnaSign===null?null:houseFrom(lagnaSign,sg),retro:retro,dig:dignity(p,sg)};
- });
- var hasL=lagnaSign!==null,ref=hasL?"ascendant":"Moon";
- var Q={},lordOf={};
- PL.forEach(function(p){
-  var n=natal[p],s=NATURAL[p],h=hasL?n.hl:n.house,owned=[];
-  if(hasL)for(var i=0;i<12;i++)if(SIGNLORD[i]===p)owned.push(houseFrom(lagnaSign,i));
-  lordOf[p]=owned.sort(function(x,y){return x-y});
-  if(n.dig==="exalted")s+=1;else if(n.dig==="own sign")s+=.8;else if(n.dig==="debilitated")s-=1;
-  if(MAL.indexOf(p)>=0&&[3,6,10,11].indexOf(h)>=0)s+=.5;
-  else if([1,2,4,5,7,9,10,11].indexOf(h)>=0)s+=.4;
-  else if([6,8,12].indexOf(h)>=0)s-=.4;
-  owned.forEach(function(o){if([1,5,9].indexOf(o)>=0)s+=.5;else if([6,8,12].indexOf(o)>=0)s-=.4;else if([2,11].indexOf(o)>=0)s+=.1;else if([4,7,10].indexOf(o)>=0)s+=MAL.indexOf(p)>=0?.2:-.15});
-  Q[p]=Math.max(-1.5,Math.min(1.5,s));
- });
- var startAge=0;
- if(inp.mode==="now")startAge=Math.max(0,Math.floor((Date.now()-birthMs)/(365.2425*DAY)));
- var N=inp.years,dash=buildDashas(birthMs,sid.Moon,addYears(birthMs,startAge+N+1));
- var years=[];
- for(var k=startAge;k<startAge+N;k++)years.push(yearModel(k));
- function yearModel(k){
-  var s=addYears(birthMs,k),e=addYears(birthMs,k+1),segs=[];
-  dash.list.forEach(function(m){if(m.end<=s||m.start>=e)return;m.subs.forEach(function(b){if(b.end<=s||b.start>=e)return;segs.push({maha:m.lord,mS:m.start,mE:m.end,antar:b.lord,aS:b.start,aE:b.end,from:Math.max(s,b.start),to:Math.min(e,b.end)})})});
-  var dq=0;segs.forEach(function(g){dq+=(g.to-g.from)/(e-s)*(Q[g.maha]*.5+Q[g.antar]*.5)});
-  var dom=segs.reduce(function(x,y){return(y.to-y.from)>(x.to-x.from)?y:x});
-  var jc={},sc={},nS=5;
-  for(var i=0;i<nS;i++){var t=sidereal(s+(e-s)*i/(nS-1),["Jupiter","Saturn"]);var js=signOf(t.Jupiter),ss=signOf(t.Saturn);jc[js]=(jc[js]||0)+1;sc[ss]=(sc[ss]||0)+1}
-  function pick(c){return Object.keys(c).map(Number).sort(function(x,y){return c[y]-c[x]})}
-  var jl=pick(jc),sl=pick(sc);
-  function jsc(h){return[2,5,7,9,11].indexOf(h)>=0?1:([8,12].indexOf(h)>=0?-.8:-.5)}
-  function ssc(h){return[3,6,11].indexOf(h)>=0?1:([12,1,2].indexOf(h)>=0?-1:(h===4?-.8:(h===8?-1.2:-.3)))}
-  var jq=0,sq=0,lq=0;
-  jl.forEach(function(x){jq+=jc[x]/nS*jsc(houseFrom(moonSign,x));if(hasL){var hh=houseFrom(lagnaSign,x);lq+=jc[x]/nS*([1,5,9].indexOf(hh)>=0?.3:[2,7,11].indexOf(hh)>=0?.2:[6,8,12].indexOf(hh)>=0?-.2:0)}});
-  sl.forEach(function(x){sq+=sc[x]/nS*ssc(houseFrom(moonSign,x));if(hasL){var hh=houseFrom(lagnaSign,x);lq+=sc[x]/nS*([3,6,10,11].indexOf(hh)>=0?.2:[1,4,7,8].indexOf(hh)>=0?-.2:0)}});
-  var raw=dq+jq+sq+lq,idx=Math.max(5,Math.min(98,50+raw*14)),rating=idx<28?1:idx<42?2:idx<58?3:idx<72?4:5;
-  return{k:k,s:s,e:e,segs:segs,dom:dom,idx:idx,rating:rating,jl:jl,sl:sl};
- }
- var ev=[],lastEv={};function addEv(key,t,txt){if(lastEv[key]!==undefined&&t-lastEv[key]<3*365.25*DAY)return;lastEv[key]=t;ev.push({t:t,txt:txt})}
- var t0=addYears(birthMs,startAge),t1=addYears(birthMs,startAge+N),prevJ=null,prevS=null,first=true,startS=null,early=2*365.25*DAY;
- for(var t=t0;t<=t1;t+=30.4375*DAY){
-  var r=sidereal(t,["Jupiter","Saturn"]),js=signOf(r.Jupiter),ss=signOf(r.Saturn),sh=houseFrom(moonSign,ss);
-  if(first){startS=ss;if([12,1,2].indexOf(sh)>=0)ev.push({t:t,txt:"Sāḍe Sātī already under way at the start of this window ("+(sh===1?"peak":sh===2?"closing":"opening")+" phase)"})}
-  else{
-   var ph=houseFrom(moonSign,prevS),fresh=!(ss===startS&&t-t0<early);
-   if(sh===12&&ph!==12&&fresh)addEv("ssb",t,"Sāḍe Sātī begins: Saturn enters "+RASHI[ss][1]+", the 12th from your Moon");
-   if(ph===2&&sh===3)addEv("sse",t,"Sāḍe Sātī ends: Saturn leaves the 2nd from your Moon");
-   if(ss!==prevS&&ss===natal.Saturn.sign&&t-birthMs>20*365.25*DAY)addEv("sret",t,"Saturn returns to its birth sign ("+RASHI[ss][1]+")");
-   if(ss!==prevS&&sh===8&&fresh)addEv("s8",t,"Saturn enters the 8th from your Moon (aṣṭama Śani)");
-   if(js!==prevJ&&js===natal.Jupiter.sign&&t-birthMs>8*365.25*DAY)addEv("jret",t,"Jupiter returns to its birth sign ("+RASHI[js][1]+")");
-  }
-  prevJ=js;prevS=ss;first=false;
- }
- dash.list.forEach(function(m){if(m.start>t0&&m.start<t1)ev.push({t:m.start,txt:m.lord+" mahādaśā begins ("+m.yrs+" years)"})});
- ev.sort(function(a,b){return a.t-b.t});
- var yo=[],S=function(p){return natal[p].sign},H=function(p){return natal[p].house};
- if([1,4,7,10].indexOf(H("Jupiter"))>=0)yo.push(["Gajakesarī","Jupiter in a kendra from the Moon: a good name, lasting reputation and sound judgement."]);
- if(S("Sun")===S("Mercury"))yo.push(["Budhāditya","Sun and Mercury in one sign: intelligence, articulate speech and administrative skill."]);
- if(S("Moon")===S("Mars"))yo.push(["Candra-Maṅgala","Moon with Mars: enterprise and a talent for earning, with a short temper."]);
- if(S("Jupiter")===S("Rahu"))yo.push(["Guru-Cāṇḍāla","Jupiter with Rahu: unconventional beliefs and teachers; wisdom is tested before it is trusted."]);
- var around=function(h){return["Mars","Mercury","Jupiter","Venus","Saturn"].some(function(p){return H(p)===h})};
- var conj=["Mars","Mercury","Jupiter","Venus","Saturn"].some(function(p){return H(p)===1});
- if(!around(2)&&!around(12)&&!conj)yo.push(["Kemadruma","No planet beside the Moon or in the 2nd or 12th from it: periods of isolation and self-reliance, strongest when the Moon is unsupported."]);
- else if(around(2)&&around(12))yo.push(["Durudharā","Planets on both sides of the Moon: comfort, generosity and a supported mind."]);
- else if(around(2))yo.push(["Sunaphā","A planet in the 2nd from the Moon: self-made means and a capable mind."]);
- else if(around(12))yo.push(["Anaphā","A planet in the 12th from the Moon: dignity, health and a composed manner."]);
- return{inp:inp,birthMs:birthMs,sid:sid,natal:natal,moonSign:moonSign,lagnaLon:lagnaLon,lagnaSign:lagnaSign,hasL:hasL,ref:ref,ay:a,Q:Q,lordOf:lordOf,dash:dash,years:years,startAge:startAge,ev:ev,yogas:yo};
-}
-
-function plDot(p){return'<span class="dot" style="background:var(--pl-'+p+')"></span>'}
-function qualWord(q){return q>.9?"strongly supportive":q>.3?"supportive":q>-.3?"mixed":q>-.9?"demanding":"testing"}
-function stageText(age){for(var i=0;i<STAGE.length;i++)if(age>=STAGE[i][0]&&age<=STAGE[i][1])return STAGE[i][2];return""}
-function lordTxt(D,p){var l=D.lordOf[p];if(!D.hasL||!l.length)return"";return", ruler of the "+l.map(ord).join(" and ")}
-function yearParts(D,y,mk){
- var ms=D.moonSign,n=D.natal,g=y.dom,age=y.k,B=function(s){return mk?"<b>"+s+"</b>":s},DT=function(p){return mk?plDot(p):""};
- var hf=function(p){return D.hasL?n[p].hl:n[p].house},ref=D.ref;
- var period=B(DT(g.maha)+g.maha+" mahādaśā")+" ("+fmtMY(g.mS)+" to "+fmtMY(g.mE)+"). In your birth chart "+g.maha+" stands in the "+ord(hf(g.maha))+" from the "+ref+", in "+RASHI[n[g.maha].sign][1]+(n[g.maha].dig?" ("+n[g.maha].dig+")":"")+lordTxt(D,g.maha)+", a "+qualWord(D.Q[g.maha])+" placement for "+THEME[g.maha]+". ";
- if(g.maha===g.antar)period+="This year falls in its own sub-period, so those themes arrive undiluted.";
- else period+="The "+B(DT(g.antar)+g.antar+" antardaśā")+" (until "+fmtMY(g.aE)+") puts "+SHORT[g.antar]+" in front. It is "+qualWord(D.Q[g.antar])+" ("+g.antar+" in the "+ord(hf(g.antar))+(n[g.antar].dig?", "+n[g.antar].dig:"")+lordTxt(D,g.antar)+").";
- var change=y.segs.filter(function(x){return x.antar!==g.antar||x.maha!==g.maha});
- if(change.length){var c=change[0];period+=" The sub-period turns to "+c.antar+(c.maha!==g.maha?" (in the new "+c.maha+" mahādaśā)":"")+" in "+fmtMY(c.from>g.from?c.from:g.to)+"."}
- var jh=houseFrom(ms,y.jl[0]),sh=houseFrom(ms,y.sl[0]);
- var jup=JTXT[jh-1]+(y.jl.length>1?" It moves between "+RASHI[y.jl[0]][1]+" and "+RASHI[y.jl[1]][1]+" during the year.":"");
- var sat=STXT[sh-1]+(y.sl.length>1?" It changes sign during the year ("+RASHI[y.sl[0]][1]+" and "+RASHI[y.sl[1]][1]+").":"");
- var lag="";
- if(D.hasL){var lj=houseFrom(D.lagnaSign,y.jl[0]),ls=houseFrom(D.lagnaSign,y.sl[0]);lag="From the ascendant, Jupiter moves through the "+ord(lj)+" house ("+HSIG[lj-1]+") and Saturn through the "+ord(ls)+" ("+HSIG[ls-1]+")."}
- var tags=[];
- if(y.segs.some(function(x){return x.maha!==g.maha})||(g.mS>y.s&&g.mS<y.e))tags.push(["Mahādaśā change",1]);
- if([12,1,2].indexOf(sh)>=0)tags.push(["Sāḍe Sātī",1]);
- if(sh===8)tags.push(["Aṣṭama Śani",1]);
- if(sh===4)tags.push(["Kaṇṭaka Śani",1]);
- if(y.sl[0]===n.Saturn.sign&&age>=25)tags.push(["Saturn return",1]);
- if(y.jl[0]===n.Jupiter.sign&&age>=8)tags.push(["Jupiter return",1]);
- tags.push(["Jupiter: "+JFOCUS[jh-1],0]);tags.push(["Saturn: "+SFOCUS[sh-1],0]);
- return{head:HEAD[y.rating],period:period,jup:jup,sat:sat,lag:lag,lens:stageText(age),tags:tags,jh:jh,sh:sh,jsign:RASHI[y.jl[0]][1],ssign:RASHI[y.sl[0]][1]};
-}
-function yearHTML(D,y){
- var P=yearParts(D,y,true),age=y.k,pips='';
- for(var i=1;i<=5;i++)pips+='<span class="pip'+(i<=y.rating?' f':'')+'"></span>';
- return '<article class="yr r'+y.rating+'" id="y'+age+'"><div class="meta"><div class="age">Age '+age+'–'+(age+1)+'</div><div class="when">'+fmtMY(y.s)+' to '+fmtMY(y.e)+'</div><div class="pips" role="img" aria-label="Rating '+y.rating+' of 5">'+pips+'</div><div class="verdict">'+VERD[y.rating]+'</div></div>'+
-  '<div class="body"><p class="head">'+P.head+'</p><p>'+P.period+'</p><p>'+P.jup+'</p><p>'+P.sat+'</p>'+(P.lag?'<p>'+P.lag+'</p>':'')+'<p class="lens">'+P.lens+'</p><div class="tags">'+P.tags.map(function(t){return'<span class="tag'+(t[1]?' ev':'')+'">'+t[0]+'</span>'}).join('')+'</div></div></article>';
-}
-
-function exportHTML(D){
- var i=D.inp,n=D.natal,loc=new Date(D.birthMs+i.tz*36e5);
- var dobTxt=loc.toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"});
- var timeTxt=i.hasTime?(("0"+loc.getUTCHours()).slice(-2)+":"+("0"+loc.getUTCMinutes()).slice(-2)):"not given (12:00 assumed)";
- var placeTxt=i.place?esc(i.place):"not given";
- var coord=i.hasPlace?(i.lat.toFixed(4)+"°, "+i.lon.toFixed(4)+"°"):"not given";
- var rows=[
-  ["Name",i.name?esc(i.name):"not given"],["Date of birth",dobTxt],["Time of birth",timeTxt+" (UTC"+(i.tz>=0?"+":"")+i.tz+")"],["Place of birth",placeTxt],["Latitude, longitude",coord],
-  ["Ascendant (Lagna)",D.hasL?RASHI[D.lagnaSign][0]+" ("+RASHI[D.lagnaSign][1]+") "+dms(D.lagnaLon%30):"not computed (needs birth time and place)"],
-  ["Moon sign (Rāśi)",RASHI[D.moonSign][0]+" ("+RASHI[D.moonSign][1]+") "+dms(n.Moon.deg)],["Nakshatra",NAKS[n.Moon.nak][0]+", pada "+n.Moon.pada],["Daśā at birth",D.dash.firstLord+", "+D.dash.balance.toFixed(2)+" of "+D.dash.firstYears+" years remaining"],["Ayanāṃśa","Lahiri "+dms(D.ay)]
- ];
- var h='<section class="jataka" data-dob="'+esc(i.dobStr)+'">\n<h2>'+(i.name?esc(i.name)+" – ":"")+'Jātaka reading</h2>\n<table class="jataka-profile">\n<tbody>\n'+rows.map(function(r){return'<tr><th scope="row">'+r[0]+'</th><td>'+r[1]+'</td></tr>'}).join("\n")+'\n</tbody>\n</table>\n';
- h+='<table class="jataka-predictions">\n<caption>Year-by-year predictions, '+D.years.length+' years from age '+D.startAge+'</caption>\n<thead>\n<tr><th>Age</th><th>Period</th><th>Daśā / Antardaśā</th><th>Jupiter</th><th>Saturn</th><th>Rating</th><th>Prediction</th></tr>\n</thead>\n<tbody>\n';
- D.years.forEach(function(y){
-  var P=yearParts(D,y,false),g=y.dom;
-  var pred=[P.head,P.period,P.jup,P.sat,P.lag,P.lens].filter(Boolean).join(" ");
-  h+='<tr><td>'+y.k+'–'+(y.k+1)+'</td><td>'+fmtMY(y.s)+' to '+fmtMY(y.e)+'</td><td>'+g.maha+' / '+g.antar+'</td><td>'+P.jsign+' ('+ord(P.jh)+' from Moon)</td><td>'+P.ssign+' ('+ord(P.sh)+' from Moon)</td><td>'+VERD[y.rating]+' ('+y.rating+'/5)</td><td>'+esc(pred)+'</td></tr>\n';
- });
- h+='</tbody>\n</table>\n</section>';
- return h;
-}
-
-var GRID=[[1,0],[2,0],[3,0],[3,1],[3,2],[3,3],[2,3],[1,3],[0,3],[0,2],[0,1],[0,0]];
-function chartSVG(cells,lagSign,title,sub){
- var c=90,h='<svg viewBox="0 0 360 360" role="img" aria-label="'+esc(title)+'">';
- for(var s=0;s<12;s++){
-  var x=GRID[s][0]*c,y=GRID[s][1]*c;
-  h+='<rect class="cell" x="'+x+'" y="'+y+'" width="'+c+'" height="'+c+'"/>';
-  h+='<text class="sn" x="'+(x+c-4)+'" y="'+(y+c-5)+'" text-anchor="end">'+RASHI[s][1].slice(0,3)+'</text>';
-  if(s===lagSign){h+='<path class="lg" d="M'+x+' '+y+'L'+(x+22)+' '+y+'L'+x+' '+(y+22)+'Z"/>'}
-  (cells[s]||[]).forEach(function(t,i){var col=i%2,row=Math.floor(i/2);h+='<text class="pn" x="'+(x+8+col*40)+'" y="'+(y+30+row*17)+'">'+esc(t)+'</text>'});
- }
- h+='<text class="ct" x="180" y="172">'+esc(title)+'</text><text class="sn" x="180" y="192" text-anchor="middle" style="font-size:11px">'+esc(sub)+'</text></svg>';
- return h;
-}
-function rasiCells(D){var cells=[];for(var i=0;i<12;i++)cells.push([]);PL.forEach(function(p){cells[D.natal[p].sign].push(ABBR[p]+(D.natal[p].retro?"ᴿ":""))});if(D.hasL)cells[D.lagnaSign].unshift("Lg");return cells}
-function divCells(D,div){var cells=[];for(var i=0;i<12;i++)cells.push([]);PL.forEach(function(p){cells[dvSign(div,D.natal[p].lon)].push(ABBR[p])});var ls=null;if(D.hasL){ls=dvSign(div,D.lagnaLon);cells[ls].unshift("Lg")}return{cells:cells,lag:ls}}
-
-function timelineSVG(D){
- var W=1000,x0=36,x1=W-12,t0=D.years[0].s,t1=D.years[D.years.length-1].e,sx=function(t){return x0+(x1-x0)*(t-t0)/(t1-t0)};
- var n=D.years.length,step=n<=60?5:n<=120?10:n<=200?20:25,first=D.years[0].k;
- var h='<svg class="tl" viewBox="0 0 '+W+' 260" role="img" aria-label="Daśā periods, Sāḍe Sātī and yearly rating across the chosen years">';
- h+='<text class="mut" x="'+x0+'" y="12" font-size="11">Mahādaśā</text>';
- D.dash.list.forEach(function(m){var a=Math.max(m.start,t0),b=Math.min(m.end,t1);if(b<=a)return;var xa=sx(a),xb=sx(b);
-  h+='<rect x="'+xa.toFixed(1)+'" y="18" width="'+(xb-xa).toFixed(1)+'" height="34" fill="var(--pl-'+m.lord+')" stroke="var(--bg)" stroke-width="1.5"/>';
-  if(xb-xa>46)h+='<text class="on" x="'+(xa+6).toFixed(1)+'" y="40" font-size="12">'+m.lord+'</text>';
-  m.subs.forEach(function(b2){var aa=Math.max(b2.start,t0),bb=Math.min(b2.end,t1);if(bb<=aa)return;h+='<rect x="'+sx(aa).toFixed(1)+'" y="56" width="'+Math.max(0,sx(bb)-sx(aa)).toFixed(1)+'" height="14" fill="var(--pl-'+b2.lord+')" opacity=".7" stroke="var(--bg)" stroke-width=".5"/>'});
- });
- h+='<text class="mut" x="'+x0+'" y="86" font-size="11">Antardaśā beneath. Sāḍe Sātī below.</text>';
- var run=null;D.years.forEach(function(y,i){var on=[12,1,2].indexOf(houseFrom(D.moonSign,y.sl[0]))>=0;if(on&&!run)run={a:y.s};if(run&&(!on||i===D.years.length-1)){run.b=on?y.e:y.s;h+='<rect x="'+sx(run.a).toFixed(1)+'" y="92" width="'+(sx(run.b)-sx(run.a)).toFixed(1)+'" height="10" fill="var(--rc2)" opacity=".75"/>';run=null}});
- var base=210,maxh=90;
- h+='<line x1="'+x0+'" x2="'+x1+'" y1="'+base+'" y2="'+base+'" stroke="var(--line)"/>';
- D.years.forEach(function(y){var xa=sx(y.s),xb=sx(y.e),bh=maxh*y.idx/100;h+='<a href="#y'+y.k+'"><rect x="'+(xa+(n>120?.2:1)).toFixed(1)+'" y="'+(base-bh).toFixed(1)+'" width="'+Math.max(1,xb-xa-(n>120?.4:2)).toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="var(--rc'+y.rating+')"><title>Age '+y.k+': '+VERD[y.rating]+'</title></rect></a>'});
- h+='<text class="mut" x="'+x0+'" y="118" font-size="11">Yearly rating (taller is easier)</text>';
- D.years.forEach(function(y){if((y.k-first)%step!==0)return;var xx=sx(y.s);h+='<line x1="'+xx.toFixed(1)+'" x2="'+xx.toFixed(1)+'" y1="'+base+'" y2="'+(base+5)+'" stroke="var(--muted)"/><text class="mut" x="'+xx.toFixed(1)+'" y="'+(base+20)+'" font-size="11" text-anchor="middle">'+y.k+'</text>'});
- h+='<text class="mut" x="'+x1+'" y="'+(base+38)+'" font-size="11" text-anchor="end">Age in years</text></svg>';
- return h;
-}
-
-var VIEW="cards",LAST=null;
-function render(D){
- var inp=D.inp,n=D.natal,ms=D.moonSign,nk=n.Moon.nak,out=document.getElementById("out");
- var local=new Date(D.birthMs+inp.tz*36e5),moonTrop=D.sid._tropMoon,sunTrop=D.sid._tropSun,ti=Math.floor(norm(moonTrop-sunTrop)/12),paksha=ti<15?"śukla":"kṛṣṇa",tn=ti%15===14?(ti<15?"Pūrṇimā":"Amāvāsyā"):TITHI[ti%15];
- var h='',nt='';
- if(!inp.hasTime){
-  var m0=sidereal(inp.dayStartMs,["Moon"]).Moon,m1=sidereal(inp.dayStartMs+DAY,["Moon"]).Moon,s0=signOf(m0),s1=signOf(m1),unc=(.5*D.dash.firstYears).toFixed(1);
-  nt+='<div class="notice">No birth time was given, so 12:00 local time is used and no ascendant is computed. '+(s0!==s1?'<b>The Moon changed sign on this date ('+RASHI[s0][1]+' to '+RASHI[s1][1]+'), so the Moon sign below may be wrong.</b> ':'The Moon stays in '+RASHI[s0][1]+' all day. ')+'Because the Moon covers about one nakṣatra a day, every daśā date can shift by up to ±'+unc+' years until a birth time is entered.</div>';
- } else if(!inp.hasPlace){nt+='<div class="notice">A birth time is set but the place has no valid latitude and longitude, so the ascendant is not computed. Pick a city or enter both coordinates.</div>'}
- else if(Math.abs(inp.lat)>66){nt+='<div class="notice">Above 66° latitude the ascendant changes extremely fast and house systems break down; treat the lagna as indicative.</div>'}
- var lastY=new Date(D.years[D.years.length-1].e).getUTCFullYear(),by=new Date(D.birthMs).getUTCFullYear();
- if(by<1800||by>2200||lastY>2300)nt+='<div class="notice">Part of this span lies outside 1800 to 2300, where the orbital elements were not fitted. Positions stay plausible but drift by a few degrees for the Moon and fewer for the outer planets, so read those dates as indicative.</div>';
- if(D.years.length>120)nt+='<div class="notice">This span passes 120 years, the classical Vimshottari lifetime. The daśā cycle simply repeats beyond that, and the readings are a symbolic extension.</div>';
- h+='<section class="sec"><h2>'+(inp.name?esc(inp.name)+'’s chart':'Your chart')+'<span class="tier">Computed</span></h2>'+nt+
-  '<div class="grid2"><div><dl class="facts">'+
-  (D.hasL?'<dt>Ascendant (lagna)</dt><dd>'+RASHI[D.lagnaSign][0]+' ('+RASHI[D.lagnaSign][1]+'), '+dms(D.lagnaLon%30)+'</dd>':'')+
-  '<dt>Moon sign</dt><dd>'+RASHI[ms][0]+' ('+RASHI[ms][1]+'), '+dms(n.Moon.deg)+'</dd>'+
-  '<dt>Nakṣatra</dt><dd>'+NAKS[nk][0]+', pada '+n.Moon.pada+'</dd>'+
-  '<dt>Nakṣatra lord</dt><dd>'+plDot(D.dash.firstLord)+D.dash.firstLord+'</dd>'+
-  '<dt>Sun sign (sidereal)</dt><dd>'+RASHI[n.Sun.sign][0]+' ('+RASHI[n.Sun.sign][1]+')</dd>'+
-  '<dt>Tithi</dt><dd>'+paksha+' '+tn+'</dd><dt>Vāra</dt><dd>'+VARA[local.getUTCDay()]+'</dd>'+
-  '<dt>Place of birth</dt><dd>'+(inp.place?esc(inp.place):'not given')+'</dd>'+
-  '<dt>Daśā at birth</dt><dd>'+D.dash.firstLord+', '+D.dash.balance.toFixed(2)+' of '+D.dash.firstYears+' years remaining</dd>'+
-  '<dt>Ayanāṃśa</dt><dd class="mono">Lahiri '+dms(D.ay)+'</dd></dl></div>'+
-  '<div style="display:flex;flex-direction:column;gap:12px">'+(D.hasL?'<p><b>'+RASHI[D.lagnaSign][0]+' ascendant.</b> '+LAGNASIGN[D.lagnaSign]+'</p>':'')+'<p><b>'+RASHI[ms][0]+' Moon.</b> '+MOONSIGN[ms]+'</p><p><b>'+NAKS[nk][0]+'.</b> Traditional keywords: '+NAKS[nk][1]+'.</p></div></div>'+
-  '<div class="scroll"><table><thead><tr><th>Graha</th><th>Sign</th><th>Degree</th><th>Nakṣatra</th>'+(D.hasL?'<th>From lagna</th>':'')+'<th>From Moon</th><th>State</th></tr></thead><tbody>'+
-  PL.map(function(p){var q=n[p];return'<tr><td>'+plDot(p)+p+'</td><td>'+RASHI[q.sign][0]+'</td><td class="mono">'+dms(q.deg)+'</td><td>'+NAKS[q.nak][0]+' '+q.pada+'</td>'+(D.hasL?'<td>'+ord(q.hl)+'</td>':'')+'<td>'+ord(q.house)+'</td><td>'+[q.dig,q.retro?"retrograde":""].filter(Boolean).join(", ")+'</td></tr>'}).join('')+'</tbody></table></div>'+
-  (D.yogas.length?'<ul class="yogas">'+D.yogas.map(function(y){return'<li><b>'+y[0]+'.</b> '+y[1]+'</li>'}).join('')+'</ul>':'')+'</section>';
-
- var dc=divCells(D,inp.div);
- var drows=PL.map(function(p){var rs=n[p].sign,ds=dvSign(inp.div,n[p].lon);return'<tr><td>'+plDot(p)+p+'</td><td>'+RASHI[rs][0]+'</td><td>'+RASHI[ds][0]+'</td><td>'+[inp.div===9&&rs===ds?"vargottama":"",dignity(p,ds)?dignity(p,ds)+" in "+DIVNAME[inp.div].split(" ")[0]:""].filter(Boolean).join(", ")+'</td></tr>'}).join('')+(D.hasL?'<tr><td>Lagna</td><td>'+RASHI[D.lagnaSign][0]+'</td><td>'+RASHI[dc.lag][0]+'</td><td>'+(inp.div===9&&D.lagnaSign===dc.lag?"vargottama":"")+'</td></tr>':'');
- h+='<section class="sec"><h2>Charts<span class="tier">Computed</span></h2><div class="grid2"><div class="chartbox">'+chartSVG(rasiCells(D),D.hasL?D.lagnaSign:null,"Rāśi","South Indian, sidereal")+'</div><div class="chartbox">'+chartSVG(dc.cells,dc.lag,DIVNAME[inp.div].split(" ")[0],DIVNAME[inp.div].split(" ").slice(1).join(" "))+'</div></div>'+
-  '<div class="scroll"><table><thead><tr><th>Graha</th><th>Rāśi</th><th>'+DIVNAME[inp.div]+'</th><th>Note</th></tr></thead><tbody>'+drows+'</tbody></table></div>'+
-  '<p class="status">The triangle marks the ascendant sign (Lg). Houses are whole-sign from the lagna. ᴿ marks a retrograde planet.</p></section>';
-
- var rk=D.years.slice().sort(function(a,b){return b.idx-a.idx}),best=rk.slice(0,5).sort(function(a,b){return a.k-b.k}),hard=rk.slice(-5).sort(function(a,b){return a.k-b.k});
- h+='<section class="sec"><h2>'+D.years.length+' years at a glance<span class="tier">Computed + heuristic</span></h2>'+
-  '<div class="scroll">'+timelineSVG(D)+'</div>'+
-  '<div class="legend">'+DL.map(function(x){return'<span>'+plDot(x[0])+x[0]+' '+x[1]+' yrs</span>'}).join('')+'</div>'+
-  '<div style="display:grid;gap:14px"><div class="rank"><b>Easiest years:</b>'+best.map(function(y){return'<a href="#y'+y.k+'">Age '+y.k+'</a>'}).join('')+'</div><div class="rank"><b>Most demanding:</b>'+hard.map(function(y){return'<a href="#y'+y.k+'">Age '+y.k+'</a>'}).join('')+'</div></div>'+
-  '<h3 style="margin-top:8px">Turning points</h3><ul class="turn">'+D.ev.map(function(e){var age=((e.t-D.birthMs)/(365.2425*DAY));return'<li><span class="a">'+fmtMY(e.t)+'<br>age '+age.toFixed(1)+'</span><span>'+e.txt+'</span></li>'}).join('')+'</ul></section>';
-
- var jump=[],jstep=D.years.length>100?25:10;for(var i=0;i<D.years.length;i+=jstep){jump.push('<a href="#y'+D.years[i].k+'">Age '+D.years[i].k+'+</a>')}
- var exp=exportHTML(D);
- h+='<section class="sec"><div class="toolbar"><h2>Year by year<span class="tier">Traditional rules</span></h2><div><button class="seg" id="vc" type="button" aria-pressed="true">Cards</button><button class="seg" id="vt" type="button" aria-pressed="false">Table</button></div></div>'+
-  '<div id="cards"><div class="jump">'+jump.join('')+'</div><div class="ledger">'+D.years.map(function(y){return yearHTML(D,y)}).join('')+'</div></div>'+
-  '<div id="table" class="tbl" hidden>'+exp+'</div></section>';
-
- h+='<section class="sec"><h2>HTML for your database</h2><p class="method" style="max-width:70ch">The code holds a profile table (name, date, time and place of birth, ascendant, Moon sign, nakṣatra) and a predictions table with one row per year: age, dates, daśā, Jupiter, Saturn, rating and the prediction text. It is plain semantic HTML with no scripts or styling, so your own CSS applies.</p>'+
-  '<div class="toolbar"><button class="sm" id="copy" type="button">Copy HTML</button><span class="status" id="cstat" aria-live="polite">'+(exp.length/1024).toFixed(0)+' KB, '+D.years.length+' rows</span></div>'+
-  '<textarea class="code" id="code" readonly spellcheck="false" aria-label="HTML code"></textarea></section>';
-
- h+='<section class="sec"><h2>How this was made</h2><div class="method">'+
-  '<p><b>Computed.</b> Sun, Moon, the five planets and the lunar nodes come from low-precision orbital elements with Meeus-style lunar corrections: the Moon is good to roughly a third of a degree and the planets to a few arc-minutes near the present era. Positions are sidereal with the Lahiri ayanāṃśa. The ascendant comes from local sidereal time, the obliquity of the ecliptic, your latitude and longitude, and the birth time, so it needs a birth time accurate to a few minutes: the lagna advances about one degree every four minutes and changes sign roughly every two hours. Divisional charts use the standard Parāśarī formulas. The Vimshottari daśā starts from the Moon’s nakṣatra and runs on a 365.25-day year.</p>'+
-  '<p><b>Traditional rules.</b> The yearly reading applies standard rules: daśā and antardaśā lords judged by dignity, house and (with an ascendant) the houses they rule; Jupiter and Saturn by their house from the natal Moon, with the ascendant view added when known; Sāḍe Sātī, aṣṭama and kaṇṭaka Śani.</p>'+
-  '<p><b>Heuristic.</b> The five-step rating weights these factors on a scale of my own design. It orders years relative to each other and has no empirical validation. Treat the text as a structured reflection on the tradition’s symbolism, not as a forecast of events, and not as a substitute for medical, legal or financial advice.</p>'+
-  '</div></section>';
- out.innerHTML=h;
- var ta=document.getElementById("code");ta.value=exp;
- function setView(v){VIEW=v;document.getElementById("cards").hidden=v!=="cards";document.getElementById("table").hidden=v!=="table";document.getElementById("vc").setAttribute("aria-pressed",String(v==="cards"));document.getElementById("vt").setAttribute("aria-pressed",String(v==="table"))}
- document.getElementById("vc").addEventListener("click",function(){setView("cards")});
- document.getElementById("vt").addEventListener("click",function(){setView("table")});
- setView(VIEW);
- document.getElementById("copy").addEventListener("click",function(){
-  var st=document.getElementById("cstat"),fallback=function(){ta.focus();ta.select();st.textContent="All text is selected. Press Ctrl+C (or Cmd+C) to copy."};
-  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(exp).then(function(){st.textContent="Copied "+(exp.length/1024).toFixed(0)+" KB of HTML."},fallback)}else fallback()}catch(e){fallback()}
- });
-}
-
-function num(id){var v=document.getElementById(id).value;return v===""?NaN:parseFloat(v)}
-function readForm(){
- var dob=document.getElementById("dob").value,tob=document.getElementById("tob").value,tz=num("tz");
- if(!dob)return null;if(isNaN(tz))tz=0;
- var p=dob.split("-").map(Number),hasTime=!!tob,hm=hasTime?tob.split(":").map(Number):[12,0];
- var lat=num("lat"),lon=num("lon"),hasPlace=!isNaN(lat)&&!isNaN(lon)&&Math.abs(lat)<=89&&Math.abs(lon)<=180;
- var yrs=parseInt(document.getElementById("yrs").value,10);if(isNaN(yrs))yrs=50;yrs=Math.max(1,Math.min(300,yrs));
- return{name:document.getElementById("nm").value.trim(),dobStr:dob,birthMs:utcMs(p[0],p[1],p[2],hm[0],hm[1])-tz*36e5,dayStartMs:utcMs(p[0],p[1],p[2],0,0)-tz*36e5,tz:tz,hasTime:hasTime,hasPlace:hasPlace,lat:lat,lon:lon,place:document.getElementById("pob").value.trim(),mode:document.getElementById("start").value,years:yrs,div:parseInt(document.getElementById("dv").value,10)};
-}
-function run(){var i=readForm();if(!i)return;LAST=compute(i);render(LAST)}
-var sel=document.getElementById("city");
-CITIES.forEach(function(c,i){var o=document.createElement("option");o.value=String(i);o.textContent=c[0];sel.appendChild(o)});
-sel.addEventListener("change",function(){var c=CITIES[parseInt(sel.value,10)];if(!c)return;document.getElementById("pob").value=c[0];document.getElementById("lat").value=c[1];document.getElementById("lon").value=c[2];document.getElementById("tz").value=c[3]});
-document.getElementById("f").addEventListener("submit",function(e){e.preventDefault();document.getElementById("samplehint").textContent="The ascendant needs a birth time and a latitude and longitude. The UTC offset is the offset in force at the place and date of birth (India uses +5.5 since 1947).";run();var o=document.getElementById("out");if(o.scrollIntoView)o.scrollIntoView({behavior:"smooth",block:"start"})});
-window.__jt={tropical:tropical,sidereal:sidereal,jdOf:jdOf,ascendant:ascendant,compute:compute,utcMs:utcMs,dvSign:dvSign,exportHTML:exportHTML};
-run();
-})();
-</script>
 </body>
-<style>
-.mq .ysel{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.mq .ysel select{width:auto;min-width:240px}
-.mq .heat{border-collapse:collapse;font-size:.82rem;min-width:760px}
-.mq .heat th{padding:6px 8px;text-align:center}
-.mq .heat th:first-child,.mq .heat td:first-child{text-align:left;white-space:nowrap;padding-right:14px}
-.mq .heat td{padding:4px;border-bottom:1px solid var(--line);text-align:center}
-.mq .heat td span{display:block;border-radius:3px;padding:3px 0;color:#fff;font-weight:600;background:var(--rc)}
-.mq details.mo{border:1px solid var(--line);border-radius:6px;background:var(--surface)}
-.mq details.mo>summary{cursor:pointer;padding:12px 16px;font-family:var(--font-display);font-size:1.15rem;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
-.mq summary small{font:400 .8rem var(--font-body);color:var(--muted)}
-.mq .areas{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));padding:4px 16px 16px}
-.mq .area{border-top:3px solid var(--rc);padding-top:8px;display:flex;flex-direction:column;gap:6px}
-.mq .area h3{font-size:1rem;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.mq .badge{font:600 .72rem var(--font-body);color:var(--rc);white-space:nowrap}
-.mq .adv{font-size:.88rem;color:var(--muted)}
-.mq ul.qa{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.88rem}
-.mq ul.qa li b{color:var(--rc)}
-.mq .sum{font-size:.88rem;padding:0 16px 4px;color:var(--muted)}
-.mq .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-</style>
-<script>
-(function(){
-"use strict";
-var J=window.__jt;if(!J)return;
-var DL={Ketu:7,Venus:20,Sun:6,Moon:10,Mars:7,Rahu:18,Jupiter:16,Saturn:19,Mercury:17};
-var ORD=["Ketu","Venus","Sun","Moon","Mars","Rahu","Jupiter","Saturn","Mercury"];
-var W=["","No, postpone it","Unlikely for now","Possible, not certain","Likely yes","Yes, strongly indicated"];
-var AREAS=[
-{id:"career",n:"Career & status",h:[10],k:["Sun","Saturn"],q:["Will I get a promotion or a better role?","Is it a good time to change jobs?","Will my reputation grow?"],
- g:"Work recognition and authority come easily. Push for the role you want.",m:"Steady work; results need patience. Avoid abrupt moves.",p:"Pressure, delays or office politics. Keep your position and avoid resigning in haste."},
-{id:"money",n:"Money & savings",h:[2,11],k:["Jupiter","Venus"],q:["Will my income increase?","Is it safe to invest or lend?","Will savings build up?"],
- g:"Income and gains rise; a good window for planned investment.",m:"Income is stable. Spend with a budget.",p:"Expenses and leakage. Avoid loans, guarantees and speculation."},
-{id:"marriage",n:"Marriage & partnership",h:[7],k:["Venus","Jupiter"],q:["Will a marriage proposal or alliance come?","Will married life stay harmonious?","Are business partnerships favourable?"],
- g:"Warm and favourable for commitment, agreements and partners.",m:"Neutral. Talk things through before deciding.",p:"Friction or delay in relationships. Postpone big commitments and listen more."},
-{id:"children",n:"Children",h:[5],k:["Jupiter"],q:["Is conception or a child's birth supported?","Will my children do well?","Will I have peace of mind about children?"],
- g:"Supportive for children, creativity and family joy.",m:"Ordinary period for children; watch their routine.",p:"Anxiety or delay around children. Be patient and seek medical advice where needed."},
-{id:"education",n:"Education & skills",h:[4,5],k:["Mercury","Jupiter"],q:["Will exams or results go well?","Is it good to start a new course?","Will concentration be good?"],
- g:"Learning, exams and new skills are favoured.",m:"Average focus. Regular revision pays.",p:"Distraction and setbacks. Simplify goals and keep a fixed routine."},
-{id:"health",n:"Health & energy",h:[1],k:["Sun","Moon"],q:["Will my energy and health hold up?","Is any health scare likely?","Should I plan surgery or treatment?"],
- g:"Vitality is good. Maintain your habits.",m:"Mild ups and downs. Sleep and diet matter.",p:"Take health seriously: checkups, rest, no risks. See a doctor for any real symptom."},
-{id:"property",n:"Home, property & vehicle",h:[4],k:["Mars","Venus","Moon"],q:["Can I buy a house or land?","Is buying a vehicle favourable?","Will domestic life be peaceful?"],
- g:"Favourable for home, land and vehicle decisions.",m:"Possible, but compare options and check documents.",p:"Delays and disputes over property. Avoid signing major deals now."},
-{id:"travel",n:"Travel & foreign",h:[9,12,3],k:["Rahu","Jupiter"],q:["Will I travel for work or study?","Is settling or working abroad supported?","Is a pilgrimage favoured?"],
- g:"Travel and foreign links are supported.",m:"Short trips possible; long plans need preparation.",p:"Travel is costly or disrupted. Keep plans flexible and documents in order."},
-{id:"family",n:"Parents & family",h:[4,9],k:["Sun","Moon"],q:["Will the family be harmonious?","Will my parents' wellbeing be good?","Will elders support me?"],
- g:"Family support and blessings flow.",m:"Normal. Give time and attention to elders.",p:"Strain at home; parents may need care. Stay patient and communicate."},
-{id:"legal",n:"Disputes, legal & debts",h:[6],k:["Mars","Saturn"],q:["Will a dispute or case go my way?","Will I clear my debts?","Will rivals trouble me?"],
- g:"Rivals and debts yield. A good time to settle matters.",m:"Contests drag on. Prefer compromise.",p:"Conflict and legal costs rise. Avoid confrontation and document everything."},
-{id:"spirit",n:"Spiritual growth",h:[9,12],k:["Ketu","Jupiter"],q:["Is it a good time to start a practice or mantra?","Will I find a guide or teacher?","Will inner peace increase?"],
- g:"Deep, rewarding period for practice and guidance.",m:"Regular but modest progress. Stay consistent.",p:"Restlessness. Keep practice simple and steady."}
-];
-function rt(s){return s>=.9?5:s>=.3?4:s>=-.3?3:s>=-.9?2:1}
-function hf(b,s){return((s-b+12)%12)+1}
-function asp(h){return[h,((h+3)%12)+1,((h+5)%12)+1,((h+7)%12)+1]}
-function ctxAt(D,t){
- var m=D.dash.list.filter(function(x){return x.start<=t&&t<x.end})[0]||D.dash.list[D.dash.list.length-1],
- b=m.subs.filter(function(x){return x.start<=t&&t<x.end})[0]||m.subs[m.subs.length-1],
- L=b.end-b.start,pos=b.start,ix=ORD.indexOf(b.lord),pr=b.lord;
- for(var k=0;k<9;k++){var l=ORD[(ix+k)%9],d=L*DL[l]/120;if(t<pos+d){pr=l;break}pos+=d}
- var tr=J.sidereal(t,["Jupiter","Saturn"]);
- return{maha:m.lord,antar:b.lord,prat:pr,js:Math.floor(tr.Jupiter/30),ss:Math.floor(tr.Saturn/30)};
-}
-function score(D,a,c){
- var base=D.hasL?D.lagnaSign:D.moonSign,s=0;
- [[c.maha,.4],[c.antar,.4],[c.prat,.2]].forEach(function(x){
-  var p=x[0],w=x[1],n=D.natal[p],h=D.hasL?n.hl:n.house,rel=0,q=D.Q[p];
-  if(a.k.indexOf(p)>=0)rel+=.5;
-  if(a.h.indexOf(h)>=0)rel+=.4;
-  (D.lordOf[p]||[]).forEach(function(o){if(a.h.indexOf(o)>=0)rel+=.6;if([6,8,12].indexOf(o)>=0)s-=.12*w});
-  s+=w*(q*.35+(rel?rel*(q>=0?1:-.8):0));
- });
- var jh=hf(base,c.js),sh=hf(base,c.ss),ja=asp(jh),sa=[sh,((sh+1)%12)+1,((sh+5)%12)+1,((sh+8)%12)+1];
- a.h.forEach(function(H){if(ja.indexOf(H)>=0)s+=.5/a.h.length;if(sa.indexOf(H)>=0)s-=(a.id==="career"?.15:.4)/a.h.length});
- var jm=hf(D.moonSign,c.js),sm=hf(D.moonSign,c.ss);
- if([2,5,7,9,11].indexOf(jm)>=0)s+=.25;
- if([3,6,11].indexOf(sm)>=0)s+=.25;else if([1,4,8,12].indexOf(sm)>=0)s-=.25;
- return s;
-}
-function months(D,y){
- var out=[];
- for(var i=0;i<12;i++){
-  var t=y.s+(y.e-y.s)*(i+.5)/12,c=ctxAt(D,t),r=AREAS.map(function(a){var s=score(D,a,c);return{s:s,r:rt(s)}});
-  out.push({t:t,c:c,r:r});
- }
- return out;
-}
-function mname(t){return new Date(t).toLocaleDateString("en-GB",{month:"long",year:"numeric",timeZone:"UTC"})}
-function mshort(t){return new Date(t).toLocaleDateString("en-GB",{month:"short",timeZone:"UTC"})}
-function adv(a,r){return r>=4?a.g:r===3?a.m:a.p}
-function inputs(){
- var g=function(i){return document.getElementById(i).value},dob=g("dob");if(!dob)return null;
- var p=dob.split("-").map(Number),tob=g("tob"),hm=tob?tob.split(":").map(Number):[12,0],tz=parseFloat(g("tz"));if(isNaN(tz))tz=0;
- var lat=parseFloat(g("lat")),lon=parseFloat(g("lon")),yrs=parseInt(g("yrs"),10);if(isNaN(yrs))yrs=50;yrs=Math.max(1,Math.min(300,yrs));
- return{name:g("nm").trim(),dobStr:dob,birthMs:J.utcMs(p[0],p[1],p[2],hm[0],hm[1])-tz*36e5,tz:tz,hasTime:!!tob,hasPlace:!isNaN(lat)&&!isNaN(lon)&&Math.abs(lat)<=89&&Math.abs(lon)<=180,lat:lat,lon:lon,place:g("pob").trim(),mode:g("start"),years:yrs,div:9};
-}
-function exportAll(D){
- var h='<table class="jataka-monthly">\n<caption>Month-by-month predictions by life area</caption>\n<thead><tr><th>Age</th><th>Month</th><th>Maha / Antar / Pratyantar</th><th>Jupiter</th><th>Saturn</th>'+AREAS.map(function(a){return'<th>'+a.n+'</th>'}).join('')+'</tr></thead>\n<tbody>\n';
- D.years.forEach(function(y){months(D,y).forEach(function(m){
-  h+='<tr><td>'+y.k+'</td><td>'+mname(m.t)+'</td><td>'+m.c.maha+' / '+m.c.antar+' / '+m.c.prat+'</td><td>'+m.c.js+'</td><td>'+m.c.ss+'</td>'+AREAS.map(function(a,i){return'<td>'+W[m.r[i].r]+'. '+adv(a,m.r[i].r)+'</td>'}).join('')+'</tr>\n';
- })});
- return h+'</tbody>\n</table>';
-}
-var RS=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
-function draw(D,sec,idx){
- var y=D.years[idx],ms=months(D,y),h='';
- h+='<div class="scroll"><table class="heat"><thead><tr><th>Area</th>'+ms.map(function(m){return'<th>'+mshort(m.t)+'</th>'}).join('')+'</tr></thead><tbody>'+
-  AREAS.map(function(a,i){return'<tr><td>'+a.n+'</td>'+ms.map(function(m){return'<td><span style="--rc:var(--rc'+m.r[i].r+')" title="'+W[m.r[i].r]+'">'+m.r[i].r+'</span></td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>'+
-  '<p class="status">5 = very favourable, 3 = mixed, 1 = testing. Click a month below for the questions and answers.</p><div class="ledger" style="gap:10px">';
- ms.forEach(function(m,mi){
-  var best=0,worst=0;m.r.forEach(function(x,i){if(x.s>m.r[best].s)best=i;if(x.s<m.r[worst].s)worst=i});
-  h+='<details class="mo"'+(mi===0?' open':'')+'><summary>'+mname(m.t)+'<small>'+m.c.maha+' / '+m.c.antar+' / '+m.c.prat+' · Jupiter in '+RS[m.c.js]+' · Saturn in '+RS[m.c.ss]+'</small></summary>'+
-   '<p class="sum"><b>Strongest:</b> '+AREAS[best].n+'. <b>Needs care:</b> '+AREAS[worst].n+'.</p><div class="areas">'+
-   AREAS.map(function(a,i){var r=m.r[i];return'<div class="area" style="--rc:var(--rc'+r.r+')"><h3>'+a.n+'<span class="badge">'+W[r.r]+'</span></h3><p class="adv">'+adv(a,r.r)+'</p><ul class="qa">'+
-    a.q.map(function(q,qi){var rr=rt(r.s+[-.25,0,.25][qi]);return'<li>'+q+' <b>'+W[rr]+'</b></li>'}).join('')+'</ul></div>'}).join('')+'</div></details>';
- });
- sec.querySelector(".mbody").innerHTML=h+'</div>';
-}
-function enhance(){
- var out=document.getElementById("out"),old=document.getElementById("mq");if(old)old.remove();
- var i=inputs();if(!i)return;var D=J.compute(i);
- var sec=document.createElement("section");sec.className="sec mq";sec.id="mq";
- sec.innerHTML='<div class="toolbar"><h2>Month-by-month questions &amp; answers<span class="tier">Traditional rules</span></h2></div>'+
-  '<div class="ysel"><label for="mqy">Choose a year of life<select id="mqy">'+D.years.map(function(y,k){return'<option value="'+k+'">Age '+y.k+'–'+(y.k+1)+' ('+mshort(y.s)+' '+new Date(y.s).getUTCFullYear()+')</option>'}).join('')+'</select></label></div>'+
-  '<div class="mbody" style="display:flex;flex-direction:column;gap:18px"></div>'+
-  '<div class="bar"><button class="sm" id="mqcopy" type="button">Copy all months as HTML</button><span class="status" id="mqst" aria-live="polite">One table row per month, one column per life area.</span></div>';
- var anchor=out.children[3];out.insertBefore(sec,anchor||null);
- var sel=sec.querySelector("#mqy");
- if(i.mode==="now"){var cur=D.years.findIndex(function(y){return y.s<=Date.now()&&Date.now()<y.e});if(cur>0)sel.value=String(cur)}
- sel.addEventListener("change",function(){draw(D,sec,+sel.value)});
- draw(D,sec,+sel.value);
- sec.querySelector("#mqcopy").addEventListener("click",function(){
-  var html=exportAll(D),st=sec.querySelector("#mqst"),ta=document.createElement("textarea");
-  ta.className="code";ta.readOnly=true;ta.value=html;
-  if(!sec.querySelector("textarea"))sec.appendChild(ta);else sec.querySelector("textarea").value=html;
-  try{navigator.clipboard.writeText(html).then(function(){st.textContent="Copied "+(html.length/1024).toFixed(0)+" KB of HTML."},function(){ta.select();st.textContent="Press Ctrl+C to copy."})}catch(e){ta.select();st.textContent="Press Ctrl+C to copy."}
- });
-}
-document.getElementById("f").addEventListener("submit",enhance);
-enhance();
-})();
-</script>  
 </html>
